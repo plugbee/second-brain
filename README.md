@@ -48,7 +48,7 @@ Le graphe devient une mémoire partagée entre tous les LLMs. Ce que tu décides
 ## Principes clés
 
 ### 100% local
-Le graphe ne quitte jamais la machine. Kuzu ou FalkorDB embarqué, zéro dépendance cloud pour la donnée.
+Le graphe ne quitte jamais la machine. Neo4j tourne en Docker local, zéro dépendance cloud pour la donnée.
 
 ### Agnostique au LLM
 Fonctionne avec Claude, GPT, Gemini, Ollama ou n'importe quelle API compatible. Le LLM est une dépendance injectable derrière une interface simple.
@@ -64,40 +64,31 @@ Observe, note, et pose ponctuellement une question chirurgicale pour valider sa 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                    Second Brain                      │
-│                                                     │
-│  ┌─────────────┐    ┌──────────────┐               │
-│  │  Proxy      │    │  Graphe      │               │
-│  │  (intercept)│◄──►│  (Kuzu /     │               │
-│  │             │    │  FalkorDB)   │               │
-│  └──────┬──────┘    └──────────────┘               │
-│         │                                           │
-│  ┌──────▼──────┐    ┌──────────────┐               │
-│  │  Extracteur │    │  Dashboard   │               │
-│  │  LLM        │    │  (optionnel) │               │
-│  │  (Haiku /   │    │              │               │
-│  │  GPT-4o mini│    └──────────────┘               │
-│  └─────────────┘                                   │
-└─────────────────────────────────────────────────────┘
-         │                          │
-    ┌────▼────┐                ┌────▼────┐
-    │  Claude │                │  GPT    │
-    └─────────┘                └─────────┘
+Claude Desktop  ──── MCP stdio ────┐
+                                    ├──→  FastAPI :8000  ──→  Graphiti  ──→  Neo4j :7687
+ChatGPT Desktop ── HTTPS tunnel ───┘
+
+                                    ↑
+                              Extracteur LLM
+                          (Haiku / GPT-4o mini)
+                          analyse la conversation
+                          propose les mises à jour
 ```
 
 ---
 
 ## Stack technique
 
-| Composant | Technologie envisagée |
+| Composant | Technologie |
 |---|---|
-| Moteur graphe | [Graphiti](https://github.com/getzep/graphiti) (temporel, open-source) |
-| Base de données graphe | Kuzu (embarqué) ou FalkorDB (Docker local) |
+| Base de données graphe | [Neo4j](https://neo4j.com) (Docker local, port 7687) |
+| Moteur graphe temporel | [Graphiti](https://github.com/getzep/graphiti) (extraction LLM → entités datées) |
+| Serveur local | Python + FastAPI (port 8000) |
+| Point d'entrée Claude | MCP stdio natif |
+| Point d'entrée ChatGPT | HTTPS via Cloudflare Tunnel |
 | LLM extracteur | Claude Haiku ou GPT-4o mini (structured output) |
 | LLM local (option privacy) | Ollama + Mistral / Llama |
-| Interface desktop | Tauri ou Electron |
-| Bootstrap initial | Export GDPR OpenAI (`conversations.json`) |
+| Bootstrap initial | `seed.json` + export GDPR OpenAI (`conversations.json`) |
 
 ---
 
@@ -127,7 +118,7 @@ Greffer une interface de visualisation — snapshot de l'état des projets, déc
 
 ## Statut
 
-🌱 Exploration — en cours de réflexion et de prototypage.
+🔨 En développement — architecture confirmée, ingestion seed en cours.
 
 ---
 

@@ -1,0 +1,8 @@
+graphiti-core>=0.3
+anthropic>=0.30
+fastembed>=0.3
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-dotenv>=1.0
+neo4j>=5.0
+scikit-learn>=1.4
