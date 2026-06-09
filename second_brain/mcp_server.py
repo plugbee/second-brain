@@ -289,6 +289,89 @@ def update_node_status(node_id: str, new_status: str) -> str:
     )
 
 
+# ── Tool 6 : add_episode ─────────────────────────────────────────────────────
+
+# Instance Graphiti partagée — initialisée au premier appel (lourde : modèles ONNX + Neo4j)
+_graphiti = None
+_graphiti_lock = None
+
+
+async def _get_graphiti():
+    global _graphiti, _graphiti_lock
+    import asyncio
+    if _graphiti_lock is None:
+        _graphiti_lock = asyncio.Lock()
+    async with _graphiti_lock:
+        if _graphiti is None:
+            from graphiti_core import Graphiti
+            from graphiti_core.llm_client.anthropic_client import AnthropicClient
+            from graphiti_core.llm_client.config import LLMConfig
+            from second_brain.fastembed_embedder import FastEmbedEmbedder, FastEmbedEmbedderConfig
+            from second_brain.noop_reranker import NoOpReranker
+
+            api_key = os.environ.get("ANTHROPIC_API_KEY")
+            if not api_key:
+                raise RuntimeError("ANTHROPIC_API_KEY manquant dans l'environnement")
+
+            _graphiti = Graphiti(
+                uri=NEO4J_URI,
+                user=NEO4J_USER,
+                password=NEO4J_PASSWORD,
+                llm_client=AnthropicClient(config=LLMConfig(
+                    api_key=api_key,
+                    model="claude-haiku-4-5-20251001",
+                )),
+                embedder=FastEmbedEmbedder(config=FastEmbedEmbedderConfig()),
+                cross_encoder=NoOpReranker(),
+            )
+    return _graphiti
+
+
+@mcp.tool(
+    description=(
+        "Ingère un résumé de conversation dans le graphe de connaissance. "
+        "À appeler uniquement après confirmation explicite de l'utilisateur. "
+        "Extrait entités et relations via Graphiti + Claude Haiku (30-60 s)."
+    )
+)
+async def add_episode(content: str, title: str | None = None) -> str:
+    """
+    content : résumé structuré de la conversation (décisions, projets, contraintes, contacts).
+    title   : titre court de l'épisode (optionnel — généré automatiquement si absent).
+    """
+    from datetime import datetime, timezone
+    from graphiti_core.nodes import EpisodeType
+    from second_brain.ontology import ENTITY_TYPES
+
+    now = datetime.now(timezone.utc)
+    ep_title = title or f"Session {now.strftime('%Y-%m-%d %H:%M')}"
+
+    graphiti = await _get_graphiti()
+
+    result = await graphiti.add_episode(
+        name=ep_title,
+        episode_body=content,
+        source=EpisodeType.text,
+        source_description="MCP live session",
+        reference_time=now,
+        entity_types=ENTITY_TYPES,
+    )
+
+    n_nodes = len(result.nodes)
+    n_edges = len(result.edges)
+
+    type_counts: dict[str, int] = {}
+    for node in result.nodes:
+        t = type(node).__name__
+        type_counts[t] = type_counts.get(t, 0) + 1
+
+    lines = [f"✓ Épisode « {ep_title} » ingéré dans le graphe."]
+    lines.append(f"  {n_nodes} entité(s) extraite(s) · {n_edges} relation(s)")
+    for label, count in sorted(type_counts.items(), key=lambda x: -x[1]):
+        lines.append(f"  · {label}: {count}")
+    return "\n".join(lines)
+
+
 # ── Entrypoint ────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":

@@ -85,6 +85,7 @@ Mode streamable-http → OpenAI Secure MCP Tunnel → ChatGPT Desktop
 | `get_open_decisions(domain?)` | Liste des décisions au statut `ouverte`, filtrables par domaine |
 | `get_stale_decisions(threshold_days=180)` | Décisions ouvertes sans activité depuis N jours — candidats à validation ou expiration |
 | `update_node_status(node_id, new_status)` | Met à jour le statut d'un nœud via son `uuid` |
+| `add_episode(content, title?)` | Ingère un résumé de conversation dans le graphe via Graphiti (30-60 s, sur confirmation utilisateur) |
 
 **Statuts valides :** `prise`, `ouverte`, `abandonnée`, `reconsidérée`, `expirée` (décision) · `en cours`, `terminé`, `suspendu`, `planifié`, `annulé`, `expiré` (projet/venture) · `actif`, `pause`, `pivot` (venture) · `résolu`, `ouvert`, `contourné` (problème)
 

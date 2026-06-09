@@ -213,6 +213,7 @@ tail -f ~/.second-brain/logs/tunnel_launchd_err.log
 | `get_open_decisions` | `domain?: str` | Décisions ouvertes, filtrables par domaine |
 | `get_stale_decisions` | `threshold_days=180` | Décisions inactives depuis N jours |
 | `update_node_status` | `node_id: str, new_status: str` | Mise à jour de statut via uuid |
+| `add_episode` | `content: str, title?: str` | Ingère un résumé de conversation dans le graphe (30-60 s) |
 
 ---
 
