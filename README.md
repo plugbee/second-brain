@@ -153,20 +153,20 @@ Ajouter dans `~/Library/Application Support/Claude/claude_desktop_config.json` :
 
 ### ChatGPT Desktop (OpenAI Secure MCP Tunnel)
 
+**Setup (une seule fois)**
+
 ```bash
 # 1. Télécharger tunnel-client
 #    https://platform.openai.com/settings/organization/tunnels
-#
-#    Option A — installer dans $PATH (recommandé)
-mv ~/Downloads/tunnel-client /usr/local/bin/ && chmod +x /usr/local/bin/tunnel-client
-#
-#    Option B — garder dans le répertoire du projet
-cp ~/Downloads/tunnel-client . && chmod +x ./tunnel-client
+cp ~/Downloads/tunnel-client /Users/amine/git/second-brain/
+chmod +x /Users/amine/git/second-brain/tunnel-client
 
 # 2. Créer un tunnel sur platform.openai.com → Settings → Tunnels
-#    Ajouter dans .env : OPENAI_TUNNEL_ID=tunnel_xxx et CONTROL_PLANE_API_KEY=sk-...
+#    Ajouter dans .env :
+echo "CONTROL_PLANE_API_KEY=sk-..." >> .env   # clé API du tunnel
+echo "OPENAI_TUNNEL_ID=tunnel_xxx" >> .env    # optionnel, pour init
 
-# 3. Initialiser le profil (une seule fois)
+# 3. Initialiser le profil
 source .env
 ./tunnel-client init \
   --sample sample_mcp_http \
@@ -174,21 +174,32 @@ source .env
   --tunnel-id "$OPENAI_TUNNEL_ID" \
   --mcp-server-url http://127.0.0.1:8000/mcp
 
-# 4a. Démarrer le serveur MCP (terminal 1)
-python -m second_brain.mcp_server --http --port 8000
-
-# 4b. Démarrer le tunnel (terminal 2)
-./tunnel-client run --profile second-brain
-
-# — ou tout-en-un —
-./scripts/start_tunnel.sh
+# 4. Activer le démarrage automatique (une seule fois)
+docker update --restart=always neo4j
+launchctl load ~/Library/LaunchAgents/com.secondbrain.mcp.plist
+launchctl load ~/Library/LaunchAgents/com.secondbrain.tunnel.plist
 
 # 5. Dans ChatGPT Desktop → Paramètres → Connecteurs → Ajouter
 #    Type : Tunnel · Tunnel ID : tunnel_xxx (pas d'URL)
+```
 
-# Démarrage automatique au login
-launchctl load ~/Library/LaunchAgents/com.secondbrain.mcp.plist
-launchctl load ~/Library/LaunchAgents/com.secondbrain.tunnel.plist
+Après ça : Neo4j, le serveur MCP HTTP et le tunnel démarrent automatiquement à chaque login. Aucune intervention manuelle.
+
+**Vérification**
+
+```bash
+# Les deux services doivent afficher un PID (pas de tiret)
+launchctl list | grep secondbrain
+# 24627  0  com.secondbrain.mcp
+# 18432  0  com.secondbrain.tunnel
+
+# Neo4j
+docker ps --filter name=neo4j --format "{{.Status}}"
+# Up X hours
+
+# Logs en cas de problème
+tail -f ~/.second-brain/logs/mcp_launchd_err.log
+tail -f ~/.second-brain/logs/tunnel_launchd_err.log
 ```
 
 ---
