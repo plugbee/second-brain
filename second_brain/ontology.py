@@ -142,7 +142,7 @@ class Projet(BaseModel):
 
     statut: str | None = Field(
         None,
-        description="Statut : en cours, terminé, suspendu, planifié, annulé",
+        description="Statut : en cours, terminé, suspendu, planifié, annulé, expiré",
     )
     venture_parent: str | None = Field(
         None,
@@ -176,7 +176,7 @@ class Decision(BaseModel):
     )
     statut: str | None = Field(
         None,
-        description="Statut : prise, ouverte, abandonnée, reconsidérée",
+        description="Statut : prise, ouverte, abandonnée, reconsidérée, expirée",
     )
     contexte: str | None = Field(
         None,

@@ -19,16 +19,13 @@ En pratique : un solopreneur ou dirigeant multi-projets peut passer des années 
 
 ## La solution
 
-Un proxy local transparent entre l'utilisateur et n'importe quel LLM.
+Un graphe de connaissance local, accessible depuis n'importe quel LLM via le protocole MCP.
 
 ```
-Utilisateur → [Second Brain — local] → LLM (Claude, GPT, Gemini, ...)
+Claude Desktop  ──── MCP stdio ───────────────────────────┐
+                                                           ├──→  FastMCP :8000  ──→  Neo4j :7687
+ChatGPT Desktop ── OpenAI Secure MCP Tunnel (tunnel_id) ──┘
 ```
-
-À chaque échange, Second Brain :
-1. **Enrichit** le prompt avec le contexte pertinent issu du graphe
-2. **Met à jour** le graphe avec ce qui ressort de la conversation
-3. **Pose ponctuellement** une question de validation si une ambiguïté est détectée
 
 Le graphe devient une mémoire partagée entre tous les LLMs. Ce que tu décides avec Claude, GPT le sait aussi.
 
@@ -36,44 +33,47 @@ Le graphe devient une mémoire partagée entre tous les LLMs. Ce que tu décides
 
 ## Ce que contient le graphe
 
-- Projets actifs et leur état courant
+- Ventures et projets actifs avec leur état courant
 - Décisions prises et leur contexte
 - Décisions ouvertes en suspens
-- Hypothèses et croyances
-- Évolution de la réflexion dans le temps
-- Préférences et contraintes personnelles
+- Contraintes durables (bootstrap only, max N ventures actives…)
+- Problèmes rencontrés et solutions appliquées
+- Technologies utilisées par projet
+- Contacts, partenaires, organisations
 
 ---
 
 ## Principes clés
 
-### 100% local
-Le graphe ne quitte jamais la machine. Neo4j tourne en Docker local, zéro dépendance cloud pour la donnée.
+**100% local** — le graphe ne quitte jamais la machine. Neo4j tourne en Docker local. Zéro donnée en cloud.
 
-### Agnostique au LLM
-Fonctionne avec Claude, GPT, Gemini, Ollama ou n'importe quelle API compatible. Le LLM est une dépendance injectable derrière une interface simple.
+**Agnostique au LLM** — fonctionne avec Claude Desktop et ChatGPT Desktop via MCP. Le même graphe, le même serveur.
 
-### Co-construction humaine
-Le graphe se met à jour par extraction LLM + validation conversationnelle. Rien ne s'écrit sans accord implicite ou explicite de l'utilisateur. Le LLM propose, l'humain valide.
+**Embeddings locaux** — extraction vectorielle via ONNX (MiniLM-L12, 384 dim), zéro appel API pour les embeddings.
 
-### Assistant en arrière-plan
-Observe, note, et pose ponctuellement une question chirurgicale pour valider sa compréhension — jamais intrusif, toujours pertinent.
+**Bootstrap depuis l'historique** — l'export GDPR OpenAI (800 conversations) construit le graphe initial en une passe batch.
 
 ---
 
 ## Architecture
 
 ```
-Claude Desktop  ──── MCP stdio ────┐
-                                    ├──→  FastAPI :8000  ──→  Graphiti  ──→  Neo4j :7687
-ChatGPT Desktop ── HTTPS tunnel ───┘
-
-                                    ↑
-                              Extracteur LLM
-                          (Haiku / GPT-4o mini)
-                          analyse la conversation
-                          propose les mises à jour
+Claude Desktop
+      │  stdio
+      ▼
+second_brain/mcp_server.py           5 outils MCP
+      │  Cypher
+      ▼
+Neo4j :7687  ◄──────────────────  scripts/bootstrap_openai.py
+      ▲                                  ou bootstrap_batch.py + batch_ingest.py
+      │  streamable-http /mcp
+tunnel-client (OpenAI Secure MCP Tunnel)
+      │  tunnel_id
+      ▼
+ChatGPT Desktop
 ```
+
+Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour le détail complet des composants.
 
 ---
 
@@ -82,43 +82,134 @@ ChatGPT Desktop ── HTTPS tunnel ───┘
 | Composant | Technologie |
 |---|---|
 | Base de données graphe | [Neo4j](https://neo4j.com) (Docker local, port 7687) |
-| Moteur graphe temporel | [Graphiti](https://github.com/getzep/graphiti) (extraction LLM → entités datées) |
-| Serveur local | Python + FastAPI (port 8000) |
-| Point d'entrée Claude | MCP stdio natif |
-| Point d'entrée ChatGPT | HTTPS via Cloudflare Tunnel |
-| LLM extracteur | Claude Haiku ou GPT-4o mini (structured output) |
-| LLM local (option privacy) | Ollama + Mistral / Llama |
-| Bootstrap initial | `seed.json` + export GDPR OpenAI (`conversations.json`) |
+| Moteur graphe temporel | [Graphiti](https://github.com/getzep/graphiti) 0.29.x |
+| Serveur MCP | FastMCP (`mcp` SDK) — stdio + streamable-http |
+| LLM extracteur | Claude Haiku (`claude-haiku-4-5-20251001`) via Anthropic |
+| Embedder | FastEmbed ONNX local (`paraphrase-multilingual-MiniLM-L12-v2`) |
+| Bootstrap | Export GDPR OpenAI + Anthropic Batch API |
+| Tunnel ChatGPT | OpenAI Secure MCP Tunnel (`tunnel-client`) |
 
 ---
 
-## Séquence de validation (MVP)
+## Installation
 
-**Étape 1 — Bootstrap**
-Processer l'export OpenAI existant pour construire un premier graphe à partir de mois de conversations. Une seule passe avec le meilleur modèle disponible.
+### Prérequis
 
-**Étape 2 — Validation humaine**
-Vérifier que le graphe reflète fidèlement la réalité. La confirmation humaine comme premier test de qualité.
+- Python 3.11+
+- Docker (pour Neo4j)
+- Clé API Anthropic
 
-**Étape 3 — Proxy live**
-Brancher le proxy en temps réel sur Claude et GPT. Enrichissement automatique à chaque nouvelle conversation.
+### Setup
 
-**Étape 4 — Dashboard**
-Greffer une interface de visualisation — snapshot de l'état des projets, décisions ouvertes, évolution dans le temps.
+```bash
+# 1. Clone et environnement Python
+git clone https://github.com/aminelaj/second-brain
+cd second-brain
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# 2. Variables d'environnement
+cp .env.example .env
+# Remplir ANTHROPIC_API_KEY, NEO4J_PASSWORD, et les clés tunnel
+
+# 3. Neo4j en local
+docker run -d \
+  --name neo4j \
+  -p 7474:7474 -p 7687:7687 \
+  -e NEO4J_AUTH=neo4j/password \
+  neo4j:5
+```
+
+### Bootstrap (ingestion de l'historique OpenAI)
+
+```bash
+# Option A — Graphiti (qualité maximale, ~60 s/conversation)
+python scripts/bootstrap_openai.py --delay 60
+
+# Option B — Batch API (rapide, ~$0.015 pour 800 conversations)
+python scripts/bootstrap_batch.py          # soumet le batch
+# ... attendre 1-3h ...
+python scripts/batch_ingest.py             # ingère les résultats
+
+# Post-traitement
+python scripts/fix_names.py
+```
+
+### Claude Desktop
+
+Ajouter dans `~/Library/Application Support/Claude/claude_desktop_config.json` :
+
+```json
+{
+  "mcpServers": {
+    "second-brain": {
+      "command": "/Users/amine/git/second-brain/.venv/bin/python",
+      "args": ["-m", "second_brain.mcp_server"],
+      "cwd": "/Users/amine/git/second-brain"
+    }
+  }
+}
+```
+
+### ChatGPT Desktop (OpenAI Secure MCP Tunnel)
+
+```bash
+# 1. Télécharger tunnel-client
+#    https://platform.openai.com/settings/organization/tunnels
+#
+#    Option A — installer dans $PATH (recommandé)
+mv ~/Downloads/tunnel-client /usr/local/bin/ && chmod +x /usr/local/bin/tunnel-client
+#
+#    Option B — garder dans le répertoire du projet
+cp ~/Downloads/tunnel-client . && chmod +x ./tunnel-client
+
+# 2. Créer un tunnel sur platform.openai.com → Settings → Tunnels
+#    Ajouter dans .env : OPENAI_TUNNEL_ID=tunnel_xxx et CONTROL_PLANE_API_KEY=sk-...
+
+# 3. Initialiser le profil (une seule fois)
+source .env
+./tunnel-client init \
+  --sample sample_mcp_http \
+  --profile second-brain \
+  --tunnel-id "$OPENAI_TUNNEL_ID" \
+  --mcp-server-url http://127.0.0.1:8000/mcp
+
+# 4a. Démarrer le serveur MCP (terminal 1)
+python -m second_brain.mcp_server --http --port 8000
+
+# 4b. Démarrer le tunnel (terminal 2)
+./tunnel-client run --profile second-brain
+
+# — ou tout-en-un —
+./scripts/start_tunnel.sh
+
+# 5. Dans ChatGPT Desktop → Paramètres → Connecteurs → Ajouter
+#    Type : Tunnel · Tunnel ID : tunnel_xxx (pas d'URL)
+
+# Démarrage automatique au login
+launchctl load ~/Library/LaunchAgents/com.secondbrain.mcp.plist
+launchctl load ~/Library/LaunchAgents/com.secondbrain.tunnel.plist
+```
 
 ---
 
-## Cible
+## Outils MCP disponibles
 
-**Primaire** : solopreneurs et dirigeants multi-projets avec un usage quotidien intensif de l'IA — qui jonglent entre plusieurs domaines de responsabilité (BizDev, produit, ops, finance) sans assistant humain, et qui perdent du contexte entre chaque session.
-
-**Adjacents** : managers multi-projets, consultants en cabinet, tout profil qui maintient plusieurs contextes clients ou projets en parallèle.
+| Outil | Paramètres | Utilisation |
+|---|---|---|
+| `get_context` | `topic: str` | Recherche textuelle dans tout le graphe |
+| `get_project_status` | `name: str` | État d'un projet ou d'une venture |
+| `get_open_decisions` | `domain?: str` | Décisions ouvertes, filtrables par domaine |
+| `get_stale_decisions` | `threshold_days=180` | Décisions inactives depuis N jours |
+| `update_node_status` | `node_id: str, new_status: str` | Mise à jour de statut via uuid |
 
 ---
 
 ## Statut
 
-🔨 En développement — architecture confirmée, ingestion seed en cours.
+En production — graphe bootstrappé depuis ~800 conversations OpenAI, utilisé quotidiennement avec Claude Desktop et ChatGPT Desktop.
+
+Prochaine étape : ingestion live (mise à jour du graphe après chaque conversation).
 
 ---
 
@@ -126,4 +217,5 @@ Greffer une interface de visualisation — snapshot de l'état des projets, déc
 
 - [Graphiti — Build Temporal Context Graphs for AI Agents](https://github.com/getzep/graphiti)
 - [Zep: A Temporal Knowledge Graph Architecture for Agent Memory](https://arxiv.org/abs/2501.13956)
-- [Mem0 — State of AI Agent Memory 2026](https://mem0.ai/blog/state-of-ai-agent-memory-2026)
+- [Model Context Protocol — Specification](https://spec.modelcontextprotocol.io)
+- [OpenAI Secure MCP Tunnel](https://platform.openai.com/settings/organization/tunnels)

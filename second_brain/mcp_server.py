@@ -1,0 +1,317 @@
+"""
+Serveur MCP local pour le Second Brain.
+
+Modes de transport :
+  stdio (défaut) — Claude Desktop
+    python -m second_brain.mcp_server
+
+  Streamable HTTP — OpenAI Secure MCP Tunnel → ChatGPT
+    python -m second_brain.mcp_server --http [--port 8000]
+    Endpoint MCP : http://127.0.0.1:<port>/mcp
+"""
+
+from __future__ import annotations
+
+import os
+
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+# ── Config ────────────────────────────────────────────────────────────────────
+
+NEO4J_URI      = os.getenv("NEO4J_URI",      "bolt://localhost:7687")
+NEO4J_USER     = os.getenv("NEO4J_USER",     "neo4j")
+NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "password")
+
+# Labels internes Graphiti/batch — exclus des recherches générales
+_INTERNAL_LABELS = {"Community", "Episodic", "EpisodicNode", "CommunityNode"}
+
+VALID_STATUSES = {
+    "prise", "ouverte", "abandonnée", "reconsidérée", "expirée",   # Decision
+    "en cours", "terminé", "suspendu", "planifié", "annulé", "expiré",  # Projet/Venture
+    "actif", "pause", "pivot",  # Venture
+    "résolu", "ouvert", "contourné",  # Probleme
+}
+
+# ── Driver Neo4j (lazy, partagé) ──────────────────────────────────────────────
+
+_driver = None
+
+
+def _get_driver():
+    global _driver
+    if _driver is None:
+        from neo4j import GraphDatabase
+        _driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
+    return _driver
+
+
+def _session():
+    return _get_driver().session()
+
+
+# ── FastMCP server ────────────────────────────────────────────────────────────
+
+mcp = FastMCP(
+    "second-brain",
+    instructions=(
+        "Mémoire personnelle d'Amine Lajmi — fondateur de Coding Park et Plugbee, Paris. "
+        "Contient entités, décisions, projets et contraintes extraits de ~800 conversations."
+    ),
+    # DNS rebinding protection désactivée : tunnel Cloudflare envoie un Host externe ;
+    # la sécurité réseau est gérée par cloudflared (connexion sortante uniquement).
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
+
+
+# ── Tool 1 : get_context ──────────────────────────────────────────────────────
+
+@mcp.tool(description="Recherche sémantique dans le graphe — retourne entités et relations pertinentes au topic.")
+def get_context(topic: str) -> str:
+    """
+    Recherche les entités dont le nom, le résumé ou les champs clés
+    contiennent le topic (recherche textuelle insensible à la casse).
+    """
+    with _session() as session:
+        result = session.run("""
+            MATCH (n)
+            WHERE NOT any(l IN labels(n) WHERE l IN $internal)
+              AND (
+                  toLower(coalesce(n.name, ''))        CONTAINS toLower($topic)
+               OR toLower(coalesce(n.summary, ''))     CONTAINS toLower($topic)
+               OR toLower(coalesce(n.enonce, ''))      CONTAINS toLower($topic)
+               OR toLower(coalesce(n.description, '')) CONTAINS toLower($topic)
+              )
+            WITH n, labels(n) AS lbls
+            OPTIONAL MATCH (n)-[r]-(related)
+            WHERE NOT any(l IN labels(related) WHERE l IN $internal)
+            RETURN
+                [l IN lbls WHERE NOT l IN $internal][0] AS type,
+                n.name          AS name,
+                n.summary       AS summary,
+                n.domaine       AS domaine,
+                n.statut        AS statut,
+                n.uuid          AS uuid,
+                collect(DISTINCT related.name)[..5] AS related_names
+            ORDER BY name
+            LIMIT 20
+        """, topic=topic, internal=list(_INTERNAL_LABELS))
+
+        rows = result.data()
+
+    if not rows:
+        return f"Aucune entité trouvée pour « {topic} »."
+
+    lines = [f"# Contexte pour « {topic} » — {len(rows)} entité(s)\n"]
+    for r in rows:
+        lines.append(f"## [{r['type']}] {r['name']}")
+        if r.get("domaine"):
+            lines.append(f"  domaine : {r['domaine']}")
+        if r.get("statut"):
+            lines.append(f"  statut  : {r['statut']}")
+        if r.get("summary"):
+            lines.append(f"  résumé  : {r['summary'][:200]}")
+        if r.get("related_names"):
+            lines.append(f"  lié à   : {', '.join(r['related_names'])}")
+        if r.get("uuid"):
+            lines.append(f"  uuid    : {r['uuid']}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+# ── Tool 2 : get_project_status ───────────────────────────────────────────────
+
+@mcp.tool(description="État courant d'un projet ou d'une venture par nom (recherche partielle).")
+def get_project_status(name: str) -> str:
+    with _session() as session:
+        result = session.run("""
+            MATCH (n)
+            WHERE (n:Projet OR n:Venture)
+              AND toLower(n.name) CONTAINS toLower($name)
+            OPTIONAL MATCH (n)<-[:CONCERNE]-(d:Decision)
+            OPTIONAL MATCH (n)-[:UTILISE]->(t:Technologie)
+            RETURN
+                labels(n)[0]        AS type,
+                n.name              AS name,
+                n.statut            AS statut,
+                n.domaine           AS domaine,
+                n.date_debut        AS date_debut,
+                n.date_fin          AS date_fin,
+                n.summary           AS summary,
+                n.uuid              AS uuid,
+                collect(DISTINCT d.name)[..10] AS decisions,
+                collect(DISTINCT t.name)[..10] AS technos
+            ORDER BY n.name
+            LIMIT 10
+        """, name=name)
+
+        rows = result.data()
+
+    if not rows:
+        return f"Aucun projet ou venture trouvé pour « {name} »."
+
+    lines = [f"# Statut projets/ventures — « {name} »\n"]
+    for r in rows:
+        lines.append(f"## [{r['type']}] {r['name']}")
+        lines.append(f"  statut     : {r.get('statut') or '—'}")
+        lines.append(f"  domaine    : {r.get('domaine') or '—'}")
+        if r.get("date_debut") or r.get("date_fin"):
+            lines.append(f"  période    : {r.get('date_debut') or '?'} → {r.get('date_fin') or 'en cours'}")
+        if r.get("summary"):
+            lines.append(f"  résumé     : {r['summary'][:200]}")
+        if r.get("decisions"):
+            lines.append(f"  décisions  : {', '.join(r['decisions'])}")
+        if r.get("technos"):
+            lines.append(f"  techs      : {', '.join(r['technos'])}")
+        lines.append(f"  uuid       : {r.get('uuid') or '—'}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+# ── Tool 3 : get_open_decisions ───────────────────────────────────────────────
+
+@mcp.tool(description="Liste les décisions avec statut 'ouverte', filtrables par domaine.")
+def get_open_decisions(domain: str | None = None) -> str:
+    with _session() as session:
+        result = session.run("""
+            MATCH (n:Decision)
+            WHERE n.statut = 'ouverte'
+              AND ($domain IS NULL OR n.domaine = $domain)
+            RETURN
+                n.name      AS name,
+                n.enonce    AS enonce,
+                n.contexte  AS contexte,
+                n.domaine   AS domaine,
+                n.created_at AS created_at,
+                n.uuid      AS uuid
+            ORDER BY n.created_at
+        """, domain=domain)
+
+        rows = result.data()
+
+    if not rows:
+        suffix = f" dans le domaine « {domain} »" if domain else ""
+        return f"Aucune décision ouverte{suffix}."
+
+    suffix = f" — domaine : {domain}" if domain else ""
+    lines = [f"# Décisions ouvertes ({len(rows)}){suffix}\n"]
+    for r in rows:
+        label = r.get("enonce") or r.get("name") or "?"
+        lines.append(f"• {label}")
+        if r.get("domaine"):
+            lines.append(f"    domaine  : {r['domaine']}")
+        if r.get("contexte"):
+            lines.append(f"    contexte : {r['contexte'][:150]}")
+        if r.get("created_at"):
+            lines.append(f"    créée le : {str(r['created_at'])[:10]}")
+        lines.append(f"    uuid     : {r.get('uuid') or '—'}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+# ── Tool 4 : get_stale_decisions ──────────────────────────────────────────────
+
+@mcp.tool(description="Décisions ouvertes sans activité depuis N jours — candidats à validation ou expiration.")
+def get_stale_decisions(threshold_days: int = 180) -> str:
+    with _session() as session:
+        result = session.run("""
+            MATCH (n:Decision)
+            WHERE n.statut = 'ouverte'
+              AND n.created_at < datetime() - duration({days: $days})
+            RETURN
+                n.name      AS name,
+                n.enonce    AS enonce,
+                n.contexte  AS contexte,
+                n.domaine   AS domaine,
+                n.created_at AS created_at,
+                n.uuid      AS uuid
+            ORDER BY n.created_at
+        """, days=threshold_days)
+
+        rows = result.data()
+
+    if not rows:
+        return f"Aucune décision ouverte sans activité depuis {threshold_days} jours."
+
+    lines = [f"# Décisions périmées — ouvertes depuis > {threshold_days}j ({len(rows)} trouvées)\n"]
+    for r in rows:
+        label = r.get("enonce") or r.get("name") or "?"
+        lines.append(f"• {label}")
+        if r.get("domaine"):
+            lines.append(f"    domaine  : {r['domaine']}")
+        if r.get("contexte"):
+            lines.append(f"    contexte : {r['contexte'][:150]}")
+        if r.get("created_at"):
+            lines.append(f"    créée le : {str(r['created_at'])[:10]}")
+        lines.append(f"    uuid     : {r.get('uuid') or '—'}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+# ── Tool 5 : update_node_status ───────────────────────────────────────────────
+
+@mcp.tool(description="Met à jour le statut d'un nœud identifié par son uuid.")
+def update_node_status(node_id: str, new_status: str) -> str:
+    """
+    Valide new_status contre les valeurs connues puis applique la mise à jour.
+    node_id : valeur du champ uuid (visible dans les autres outils).
+    """
+    if new_status not in VALID_STATUSES:
+        allowed = ", ".join(sorted(VALID_STATUSES))
+        return f"Statut « {new_status} » invalide.\nValeurs autorisées : {allowed}"
+
+    with _session() as session:
+        result = session.run("""
+            MATCH (n) WHERE n.uuid = $uuid
+            SET n.statut     = $status
+            SET n.updated_at = datetime()
+            RETURN labels(n)[0] AS type, n.name AS name, n.statut AS statut
+        """, uuid=node_id, status=new_status)
+
+        row = result.single()
+
+    if row is None:
+        return f"Aucun nœud trouvé avec uuid = « {node_id} »."
+
+    return (
+        f"✓ [{row['type']}] {row['name']}\n"
+        f"  statut mis à jour → {row['statut']}"
+    )
+
+
+# ── Entrypoint ────────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Second Brain MCP server")
+    parser.add_argument(
+        "--http",
+        action="store_true",
+        help="Streamable HTTP sur localhost (pour OpenAI Secure MCP Tunnel / ChatGPT)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        metavar="N",
+        help="Port HTTP (défaut: 8000, mode --http uniquement)",
+    )
+    args = parser.parse_args()
+
+    if args.http:
+        mcp.settings.port = args.port
+        print(f"Second Brain MCP → streamable-http sur http://127.0.0.1:{args.port}/mcp")
+        mcp.run(transport="streamable-http")
+    else:
+        mcp.run(transport="stdio")
