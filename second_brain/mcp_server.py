@@ -75,15 +75,18 @@ mcp = FastMCP(
 @mcp.tool(description=(
     "Recherche textuelle dans le graphe de connaissance — passer un mot-clé court (ex : « Plugbee », "
     "« Neo4j », « authentication »). Retourne les entités et relations dont le nom, résumé ou "
-    "description contient ce terme. Ne pas passer une phrase complète."
+    "description contient ce terme. Ne pas passer une phrase complète. "
+    "Paramètre optionnel date_after : filtrer les entités créées après cette date (format YYYY-MM-DD)."
 ))
-def get_context(topic: str) -> str:
+def get_context(topic: str, date_after: str | None = None) -> str:
     # Split into tokens, strip punctuation, keep tokens >= 3 chars (filters stopwords/prepositions)
     tokens = [w.lower().strip("?!.,;:«»\"'()[]") for w in topic.split()]
     words = [w for w in tokens if len(w) >= 3] or [topic.lower()]
 
+    date_filter = "AND n.created_at > datetime($date_after)" if date_after else ""
+
     with _session() as session:
-        result = session.run("""
+        result = session.run(f"""
             MATCH (n)
             WHERE NOT any(l IN labels(n) WHERE l IN $internal)
               AND ANY(word IN $words WHERE (
@@ -92,7 +95,9 @@ def get_context(topic: str) -> str:
                OR toLower(coalesce(n.enonce, ''))      CONTAINS word
                OR toLower(coalesce(n.description, '')) CONTAINS word
               ))
-            WITH n, labels(n) AS lbls
+              {date_filter}
+            WITH n, labels(n) AS lbls,
+                 1.0 / (1 + duration.inDays(n.created_at, datetime()).days) AS recency_score
             OPTIONAL MATCH (n)-[r]-(related)
             WHERE NOT any(l IN labels(related) WHERE l IN $internal)
             RETURN
@@ -102,29 +107,34 @@ def get_context(topic: str) -> str:
                 n.domaine       AS domaine,
                 n.statut        AS statut,
                 n.uuid          AS uuid,
+                n.created_at    AS created_at,
+                recency_score,
                 collect(DISTINCT related.name)[..5] AS related_names
-            ORDER BY name
+            ORDER BY recency_score DESC
             LIMIT 20
-        """, words=words, internal=list(_INTERNAL_LABELS))
+        """, words=words, internal=list(_INTERNAL_LABELS), date_after=date_after)
 
         rows = result.data()
 
     if not rows:
         return f"Aucune entité trouvée pour « {topic} »."
 
-    lines = [f"# Contexte pour « {topic} » — {len(rows)} entité(s)\n"]
+    date_suffix = f" (après {date_after})" if date_after else ""
+    lines = [f"# Contexte pour « {topic} » — {len(rows)} entité(s){date_suffix}\n"]
     for r in rows:
         lines.append(f"## [{r['type']}] {r['name']}")
         if r.get("domaine"):
-            lines.append(f"  domaine : {r['domaine']}")
+            lines.append(f"  domaine    : {r['domaine']}")
         if r.get("statut"):
-            lines.append(f"  statut  : {r['statut']}")
+            lines.append(f"  statut     : {r['statut']}")
         if r.get("summary"):
-            lines.append(f"  résumé  : {r['summary'][:200]}")
+            lines.append(f"  résumé     : {r['summary'][:200]}")
         if r.get("related_names"):
-            lines.append(f"  lié à   : {', '.join(r['related_names'])}")
+            lines.append(f"  lié à      : {', '.join(r['related_names'])}")
+        if r.get("created_at"):
+            lines.append(f"  créé le    : {str(r['created_at'])[:10]}")
         if r.get("uuid"):
-            lines.append(f"  uuid    : {r['uuid']}")
+            lines.append(f"  uuid       : {r['uuid']}")
         lines.append("")
 
     return "\n".join(lines)
