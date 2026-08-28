@@ -72,22 +72,26 @@ mcp = FastMCP(
 
 # ── Tool 1 : get_context ──────────────────────────────────────────────────────
 
-@mcp.tool(description="Recherche sémantique dans le graphe — retourne entités et relations pertinentes au topic.")
+@mcp.tool(description=(
+    "Recherche textuelle dans le graphe de connaissance — passer un mot-clé court (ex : « Plugbee », "
+    "« Neo4j », « authentication »). Retourne les entités et relations dont le nom, résumé ou "
+    "description contient ce terme. Ne pas passer une phrase complète."
+))
 def get_context(topic: str) -> str:
-    """
-    Recherche les entités dont le nom, le résumé ou les champs clés
-    contiennent le topic (recherche textuelle insensible à la casse).
-    """
+    # Split into tokens, strip punctuation, keep tokens >= 3 chars (filters stopwords/prepositions)
+    tokens = [w.lower().strip("?!.,;:«»\"'()[]") for w in topic.split()]
+    words = [w for w in tokens if len(w) >= 3] or [topic.lower()]
+
     with _session() as session:
         result = session.run("""
             MATCH (n)
             WHERE NOT any(l IN labels(n) WHERE l IN $internal)
-              AND (
-                  toLower(coalesce(n.name, ''))        CONTAINS toLower($topic)
-               OR toLower(coalesce(n.summary, ''))     CONTAINS toLower($topic)
-               OR toLower(coalesce(n.enonce, ''))      CONTAINS toLower($topic)
-               OR toLower(coalesce(n.description, '')) CONTAINS toLower($topic)
-              )
+              AND ANY(word IN $words WHERE (
+                  toLower(coalesce(n.name, ''))        CONTAINS word
+               OR toLower(coalesce(n.summary, ''))     CONTAINS word
+               OR toLower(coalesce(n.enonce, ''))      CONTAINS word
+               OR toLower(coalesce(n.description, '')) CONTAINS word
+              ))
             WITH n, labels(n) AS lbls
             OPTIONAL MATCH (n)-[r]-(related)
             WHERE NOT any(l IN labels(related) WHERE l IN $internal)
@@ -101,7 +105,7 @@ def get_context(topic: str) -> str:
                 collect(DISTINCT related.name)[..5] AS related_names
             ORDER BY name
             LIMIT 20
-        """, topic=topic, internal=list(_INTERNAL_LABELS))
+        """, words=words, internal=list(_INTERNAL_LABELS))
 
         rows = result.data()
 
