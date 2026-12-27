@@ -23,7 +23,7 @@ from graphiti_core.nodes import EpisodeType
 NEO4J_URI = os.getenv("NEO4J_URI", "bolt://localhost:7687")
 NEO4J_USER = os.getenv("NEO4J_USER", "neo4j")
 NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "password")
-SEED_FILE = Path(__file__).parent / "seed.json"
+SEED_FILE = Path(__file__).parent / "data" / "seed.json"
 
 # Reference time: treat seed as reflecting the state at creation date
 SEED_DATE = datetime(2026, 6, 6, tzinfo=timezone.utc)

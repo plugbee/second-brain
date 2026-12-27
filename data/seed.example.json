@@ -1,0 +1,73 @@
+{
+  "meta": {
+    "version": "1.0",
+    "created": "YYYY-MM-DD",
+    "description": "Initial graph seed — enrich over time through conversations"
+  },
+
+  "utilisateur": {
+    "nom": "Jane Doe",
+    "localisation": "Paris",
+    "langues": ["français", "anglais"],
+    "profil": "Founder, 10+ years in product and engineering",
+    "style": "Hands-on, lean operator",
+    "contraintes_fondamentales": [
+      "Bootstrap only — no VC",
+      "Maximum 2 active ventures at a time"
+    ],
+    "croyances": [
+      "Inbound > outbound",
+      "Proof before scale"
+    ]
+  },
+
+  "projets": [
+    {
+      "id": "my-venture",
+      "nom": "My Venture",
+      "statut": "actif",
+      "fondé": "2022",
+      "description": "Brief description of the venture and its market",
+      "focus_actuel": "Current operational focus — campaigns, clients, product priorities",
+      "projets_en_cours": [
+        "Project A — goal and timeline",
+        "Project B — goal and timeline"
+      ],
+      "décisions_prises": [
+        "Key decision already made",
+        "Another settled decision"
+      ],
+      "décisions_ouvertes": [
+        "Open question still being evaluated",
+        "Another pending decision"
+      ],
+      "hypothèses_actives": [
+        "Hypothesis being tested right now"
+      ],
+      "cibles": ["Target segment A", "Target segment B"]
+    }
+  ],
+
+  "focus_actuel": {
+    "periode": "Month YYYY",
+    "priorité_1": "Top priority this period",
+    "priorité_2": "Second priority this period",
+    "temps_cerveau": "Current mental state / energy allocation"
+  },
+
+  "décisions_ouvertes_transversales": [
+    {
+      "sujet": "Cross-venture decision topic",
+      "question": "The concrete question to answer",
+      "enjeu": "What depends on this decision",
+      "statut": "ouvert"
+    }
+  ],
+
+  "instructions_agent": {
+    "ton": "Direct, no fluff. Assume technical fluency.",
+    "style_réponse": "Concise, structured, actionable insights over exhaustive lists.",
+    "ce_à_éviter": "Restating what was just said. Over-explaining basics.",
+    "ce_à_faire": "Flag contradictions. Ask when a graph node seems stale. Ground answers in actual project state."
+  }
+}

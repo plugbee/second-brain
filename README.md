@@ -103,7 +103,7 @@ Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour le détail complet des composants
 
 ```bash
 # 1. Clone et environnement Python
-git clone https://github.com/aminelaj/second-brain
+git clone https://github.com/YOUR_USERNAME/second-brain
 cd second-brain
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
@@ -143,9 +143,9 @@ Ajouter dans `~/Library/Application Support/Claude/claude_desktop_config.json` :
 {
   "mcpServers": {
     "second-brain": {
-      "command": "/Users/amine/git/second-brain/.venv/bin/python",
+      "command": "/path/to/second-brain/.venv/bin/python",
       "args": ["-m", "second_brain.mcp_server"],
-      "cwd": "/Users/amine/git/second-brain"
+      "cwd": "/path/to/second-brain"
     }
   }
 }
@@ -158,8 +158,8 @@ Ajouter dans `~/Library/Application Support/Claude/claude_desktop_config.json` :
 ```bash
 # 1. Télécharger tunnel-client
 #    https://platform.openai.com/settings/organization/tunnels
-cp ~/Downloads/tunnel-client /Users/amine/git/second-brain/
-chmod +x /Users/amine/git/second-brain/tunnel-client
+cp ~/Downloads/tunnel-client /path/to/second-brain/
+chmod +x /path/to/second-brain/tunnel-client
 
 # 2. Créer un tunnel sur platform.openai.com → Settings → Tunnels
 #    Ajouter dans .env :
@@ -219,7 +219,7 @@ tail -f ~/.second-brain/logs/tunnel_launchd_err.log
 
 ## Statut
 
-En production — graphe bootstrappé depuis ~800 conversations OpenAI, utilisé quotidiennement avec Claude Desktop et ChatGPT Desktop.
+En production — graphe bootstrappé depuis un export historique de conversations, utilisé quotidiennement avec Claude Desktop et ChatGPT Desktop.
 
 Prochaine étape : ingestion live (mise à jour du graphe après chaque conversation).
 

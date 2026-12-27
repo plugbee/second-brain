@@ -56,12 +56,12 @@ curl -s http://localhost:7474 -o /dev/null -w "%{http_code}"
 Ouvrir une conversation et coller ce prompt :
 
 ```
-Utilise l'outil get_context avec le topic "Coding Park"
+Utilise l'outil get_context avec le topic "[nom d'une de tes ventures]"
 et liste-moi les entités trouvées avec leur type et statut.
 ```
 
 Résultat attendu : Claude appelle `get_context`, retourne plusieurs nœuds
-(Venture, Projet, Décision…) liés à Coding Park.
+(Venture, Projet, Décision…) liés au topic.
 
 Second test — décisions ouvertes :
 
@@ -70,8 +70,7 @@ Utilise get_open_decisions et dis-moi combien de décisions
 sont encore ouvertes et dans quels domaines.
 ```
 
-Résultat attendu : liste incluant au moins
-"Positionner Coding Park comme école du codage augmenté".
+Résultat attendu : liste des décisions au statut `ouverte` dans le graphe.
 
 ---
 
@@ -83,7 +82,7 @@ Paramètres → Connecteurs → `second-brain` → statut vert.
 Même prompt que Claude :
 
 ```
-Utilise l'outil get_context avec le topic "Coding Park"
+Utilise l'outil get_context avec le topic "[nom d'une de tes ventures]"
 et liste-moi les entités trouvées avec leur type et statut.
 ```
 
@@ -93,11 +92,11 @@ le tunnel fonctionne bout en bout.
 Test spécifique projet :
 
 ```
-Utilise get_project_status avec le nom "Doctolib"
+Utilise get_project_status avec le nom "[nom d'un projet dans ton graphe]"
 et dis-moi ce que tu trouves.
 ```
 
-Résultat attendu : nœud `Projet` "Refonte moteur recherche médical Doctolib".
+Résultat attendu : nœud `Projet` correspondant avec statut et décisions liées.
 
 ---
 
@@ -267,7 +266,7 @@ Ce graphe est partagé entre Claude et ChatGPT — toute mise à jour est imméd
 ## Bootstrap (réingestion de l'historique)
 
 ```bash
-cd /Users/amine/git/second-brain
+cd /path/to/second-brain
 source .venv/bin/activate
 
 # Option rapide — Batch API (~$0.015 pour 800 conversations)

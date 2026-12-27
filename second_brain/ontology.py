@@ -30,7 +30,7 @@ EXTRACTION_SYSTEM_PROMPT = f"""Tu es un extracteur d'entités structurées pour 
 
 1. **Personne** — personne physique nommée : dirigeants, clients, partenaires, formateurs, contacts business.
 2. **Organisation** — entreprise, école, institution, organisme nommé : clients, partenaires, prospects, organismes publics.
-3. **Venture** — venture entrepreneuriale de l'utilisateur (ex: Coding Park, Plugbee, Second Brain).
+3. **Venture** — venture entrepreneuriale de l'utilisateur (ex: Acme Corp, Projet Alpha).
 4. **Projet** — initiative technique ou opérationnelle délimitée dans le temps (ex: refonte site, Luna AI, campagne Meta Ads).
 5. **Decision** — choix pris ou en suspens (ex: "ne pas faire de levée de fonds", "viser Qualiopi 2027").
 6. **Technologie** — outil, framework, langage, plateforme, service tech (ex: Next.js, Neo4j, Kafka, Make).
@@ -117,7 +117,7 @@ class Organisation(BaseModel):
 class Venture(BaseModel):
     """
     Venture entrepreneuriale appartenant à l'utilisateur.
-    Exemples : Coding Park, Plugbee, Second Brain.
+    Exemples : Acme Corp, Projet Alpha, My Startup.
     Extraire uniquement les ventures de l'utilisateur, pas celles de tiers.
     Domaine par défaut : Strategy.
     """
@@ -135,7 +135,7 @@ class Venture(BaseModel):
 class Projet(BaseModel):
     """
     Projet technique ou opérationnel avec un objectif délimité dans le temps.
-    Exemples : refonte site Plugbee, Luna AI, campagne Meta Ads rentrée 2026.
+    Exemples : refonte site Acme, Luna AI, campagne ads rentrée 2026.
     Distinct d'une Venture : un Projet est une initiative dans le cadre d'une Venture.
     Domaine par défaut : Product (peut être Tech, Marketing, Sales selon contexte).
     """
@@ -146,7 +146,7 @@ class Projet(BaseModel):
     )
     venture_parent: str | None = Field(
         None,
-        description="Nom de la Venture parente (ex: Coding Park, Plugbee)",
+        description="Nom de la Venture parente (ex: Acme Corp, My Startup)",
     )
     date_debut: str | None = Field(
         None,

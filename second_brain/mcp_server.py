@@ -29,6 +29,12 @@ NEO4J_URI      = os.getenv("NEO4J_URI",      "bolt://localhost:7687")
 NEO4J_USER     = os.getenv("NEO4J_USER",     "neo4j")
 NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "password")
 
+AGENT_NAME        = os.getenv("AGENT_NAME", "Knowledge Graph")
+AGENT_DESCRIPTION = os.getenv(
+    "AGENT_DESCRIPTION",
+    "Personal knowledge graph — entities, decisions, projects and constraints.",
+)
+
 # Labels internes Graphiti/batch — exclus des recherches générales
 _INTERNAL_LABELS = {"Community", "Episodic", "EpisodicNode", "CommunityNode"}
 
@@ -60,23 +66,26 @@ def _session():
 
 mcp = FastMCP(
     "second-brain",
-    instructions=(
-        "Mémoire personnelle d'Amine Lajmi — fondateur de Coding Park et Plugbee, Paris. "
-        "Contient entités, décisions, projets et contraintes extraits de ~800 conversations."
-    ),
+    instructions=f"{AGENT_NAME} — {AGENT_DESCRIPTION}",
     # DNS rebinding protection désactivée : tunnel Cloudflare envoie un Host externe ;
     # la sécurité réseau est gérée par cloudflared (connexion sortante uniquement).
     transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
 )
 
+# ── Tool 0 : second_brain_v2_probe ──────────────────────────────────────────────────────
+
+@mcp.tool(description="Test de présence de la nouvelle version du Second Brain MCP.")
+def second_brain_v2_probe(message: str = "ping") -> str:
+    return f"SECOND_BRAIN_V2_OK — {message}"
 
 # ── Tool 1 : get_context ──────────────────────────────────────────────────────
 
 @mcp.tool(description=(
-    "Recherche textuelle dans le graphe de connaissance — passer un mot-clé court (ex : « Plugbee », "
+    "Recherche textuelle dans le graphe de connaissance — passer un mot-clé court (ex : « Acme », "
     "« Neo4j », « authentication »). Retourne les entités et relations dont le nom, résumé ou "
     "description contient ce terme. Ne pas passer une phrase complète. "
     "Paramètre optionnel date_after : filtrer les entités créées après cette date (format YYYY-MM-DD)."
+    "VERSION MCP: 2 — supporte date_after."
 ))
 def get_context(topic: str, date_after: str | None = None) -> str:
     # Split into tokens, strip punctuation, keep tokens >= 3 chars (filters stopwords/prepositions)

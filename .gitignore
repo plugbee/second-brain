@@ -15,8 +15,15 @@ tools/
 
 # Data — export OpenAI et état du bootstrap (contiennent des données personnelles)
 data/openai-export/
+data/openai-export.zip
 data/bootstrap_progress.json
+data/batch_ingest_progress.json
+data/batch_state.json
 data/cluster_report.json
+data/seed.json
+
+# Claude Code local settings (dev tool, machine-specific paths)
+.claude/
 
 # macOS
 .DS_Store

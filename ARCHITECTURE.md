@@ -27,7 +27,7 @@ Le cœur du système. Stocke une représentation structurée et temporelle de l'
 |---|---|
 | `Personne` | Contacts, partenaires, clients nommés |
 | `Organisation` | Entreprises, écoles, organismes |
-| `Venture` | Ventures entrepreneuriales de l'utilisateur (Coding Park, Plugbee…) |
+| `Venture` | Ventures entrepreneuriales de l'utilisateur (ex: Acme Corp, My Startup…) |
 | `Projet` | Initiatives délimitées dans le temps |
 | `Decision` | Décisions prises ou en suspens |
 | `Technologie` | Outils, frameworks, services techniques |
@@ -99,9 +99,9 @@ Claude Desktop supporte MCP nativement. Le serveur est déclaré dans la config 
 {
   "mcpServers": {
     "second-brain": {
-      "command": "/Users/amine/git/second-brain/.venv/bin/python",
+      "command": "/path/to/second-brain/.venv/bin/python",
       "args": ["-m", "second_brain.mcp_server"],
-      "cwd": "/Users/amine/git/second-brain"
+      "cwd": "/path/to/second-brain"
     }
   }
 }
