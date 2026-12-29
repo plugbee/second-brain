@@ -46,23 +46,23 @@
   <text x="380" y="156" text-anchor="middle" font-size="13" font-weight="600" fill="#312E81">FastMCP server</text>
   <text x="380" y="175" text-anchor="middle" font-size="10" fill="#4F46E5">localhost:8000/mcp · 7 outils</text>
 
-  <!-- FastMCP → Neo4j -->
+  <!-- FastMCP → pyoxigraph -->
   <line x1="380" y1="190" x2="380" y2="228" stroke="#64748B" stroke-width="1.5" marker-end="url(#ms)"/>
-  <rect x="390" y="200" width="44" height="14" rx="3" fill="#F8FAFC"/>
-  <text x="412" y="211" text-anchor="middle" font-size="9" font-weight="500" fill="#64748B">Cypher</text>
+  <rect x="390" y="200" width="52" height="14" rx="3" fill="#F8FAFC"/>
+  <text x="416" y="211" text-anchor="middle" font-size="9" font-weight="500" fill="#64748B">SPARQL</text>
 
-  <!-- ── Neo4j ── -->
-  <rect x="290" y="230" width="180" height="56" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
-  <text x="380" y="254" text-anchor="middle" font-size="13" font-weight="600" fill="#0C4A6E">Neo4j</text>
-  <text x="380" y="272" text-anchor="middle" font-size="10" fill="#0284C7">localhost:7687 · Docker</text>
+  <!-- ── pyoxigraph ── -->
+  <rect x="290" y="230" width="180" height="56" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
+  <text x="380" y="254" text-anchor="middle" font-size="13" font-weight="600" fill="#065F46">pyoxigraph</text>
+  <text x="380" y="272" text-anchor="middle" font-size="10" fill="#059669">~/.second-brain/graph · embedded</text>
 
-  <!-- ── Bootstrap scripts ── -->
+  <!-- ── Ingestor ── -->
   <rect x="540" y="230" width="200" height="56" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
-  <text x="640" y="252" text-anchor="middle" font-size="13" font-weight="600" fill="#92400E">Bootstrap</text>
-  <text x="640" y="270" text-anchor="middle" font-size="10" fill="#D97706">batch_ingest · bootstrap_openai</text>
+  <text x="640" y="252" text-anchor="middle" font-size="13" font-weight="600" fill="#92400E">Ingestor</text>
+  <text x="640" y="270" text-anchor="middle" font-size="10" fill="#D97706">instructor · entity dedup</text>
 
-  <!-- Bootstrap → Neo4j -->
+  <!-- Ingestor → pyoxigraph -->
   <line x1="540" y1="258" x2="472" y2="258" stroke="#D97706" stroke-width="1.5" marker-end="url(#mo)"/>
   <rect x="484" y="243" width="46" height="14" rx="3" fill="#F8FAFC"/>
-  <text x="507" y="254" text-anchor="middle" font-size="9" font-weight="500" fill="#D97706">ingest</text>
+  <text x="507" y="254" text-anchor="middle" font-size="9" font-weight="500" fill="#D97706">triples</text>
 </svg>

@@ -41,13 +41,13 @@ Le graphe devient une mémoire partagée entre tous les LLMs. Ce que tu décides
 
 ## Principes clés
 
-**100% local** — le graphe ne quitte jamais la machine. Neo4j tourne en Docker local. Zéro donnée en cloud.
+**100% local** — le graphe ne quitte jamais la machine. pyoxigraph stocke les triples RDF localement (format RocksDB, exportable en Turtle `.ttl`). Zéro Docker, zéro serveur.
 
-**Agnostique au LLM** — fonctionne avec Claude Desktop et ChatGPT Desktop via MCP. Le même graphe, le même serveur.
+**Agnostique au LLM** — fonctionne avec Claude Desktop et ChatGPT via MCP. L'extracteur est interchangeable : API Anthropic ou Ollama local.
 
-**Embeddings locaux** — extraction vectorielle via ONNX (MiniLM-L12, 384 dim), zéro appel API pour les embeddings.
+**Raisonnement ontologique** — SPARQL 1.1 avec `rdfs:subClassOf*` : une requête sur `BusinessEntity` retourne automatiquement Venture, Projet et Organisation. Impossible avec un graphe à labels plats.
 
-**Bootstrap depuis l'historique** — l'export GDPR OpenAI (800 conversations) construit le graphe initial en une passe batch.
+**Portable** — format RDF standard W3C. Import/export Turtle. Pas de lock-in base de données.
 
 ---
 
@@ -63,153 +63,83 @@ Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour le détail complet des composants
 
 | Composant | Technologie |
 |---|---|
-| Base de données graphe | [Neo4j](https://neo4j.com) (Docker local, port 7687) |
-| Moteur graphe temporel | [Graphiti](https://github.com/getzep/graphiti) 0.29.x |
+| Base de données graphe | [pyoxigraph](https://github.com/oxigraph/oxigraph) (embedded, `~/.second-brain/graph/`) |
+| Ontologie | RDFS/OWL Turtle (`ontology.ttl`) — hiérarchie de classes, SPARQL 1.1 |
+| Extracteur LLM | [instructor](https://github.com/instructor-ai/instructor) + Pydantic |
+| LLM backend | Anthropic API (`claude-haiku-4-5-20251001`) ou Ollama (local) |
+| Embedder / dedup | FastEmbed ONNX local (`paraphrase-multilingual-MiniLM-L12-v2`, 384 dim) |
 | Serveur MCP | FastMCP (`mcp` SDK) — stdio + streamable-http |
-| LLM extracteur | Claude Haiku (`claude-haiku-4-5-20251001`) via Anthropic |
-| Embedder | FastEmbed ONNX local (`paraphrase-multilingual-MiniLM-L12-v2`) |
-| Bootstrap | Export GDPR OpenAI + Anthropic Batch API |
 | Tunnel ChatGPT | OpenAI Secure MCP Tunnel (`tunnel-client`) |
 
 ---
 
 ## Installation
 
-### Prérequis
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/plugbee/second-brain/main/install.sh)
+```
 
-- Python 3.11+
-- Docker (pour Neo4j)
-- Clé API Anthropic
+Le script gère tout en 5 minutes : venv, dépendances, config Claude Desktop, tunnel ChatGPT, services launchd.
 
-### Setup
+**Prérequis** : macOS · Python 3.11+ · Git
+
+<details>
+<summary>Installation manuelle</summary>
 
 ```bash
-# 1. Clone et environnement Python
+# 1. Clone
 git clone https://github.com/plugbee/second-brain
 cd second-brain
+
+# 2. Environnement Python
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Variables d'environnement
+# 3. Configuration
 cp .env.example .env
-# Remplir ANTHROPIC_API_KEY, NEO4J_PASSWORD, et les clés tunnel
+# Remplir LLM_PROVIDER, ANTHROPIC_API_KEY (ou OLLAMA_BASE_URL), AGENT_NAME
 
-# 3. Neo4j en local
-docker run -d \
-  --name neo4j \
-  -p 7474:7474 -p 7687:7687 \
-  -e NEO4J_AUTH=neo4j/password \
-  neo4j:5
+# 4. Claude Desktop — ajouter dans claude_desktop_config.json :
+# {
+#   "mcpServers": {
+#     "second-brain": {
+#       "command": "/path/to/second-brain/.venv/bin/python",
+#       "args": ["-m", "second_brain.mcp_server"],
+#       "cwd": "/path/to/second-brain"
+#     }
+#   }
+# }
 ```
 
-### Bootstrap (ingestion de l'historique OpenAI)
-
-```bash
-# Option A — Graphiti (qualité maximale, ~60 s/conversation)
-python scripts/bootstrap_openai.py --delay 60
-
-# Option B — Batch API (rapide, ~$0.015 pour 800 conversations)
-python scripts/bootstrap_batch.py          # soumet le batch
-# ... attendre 1-3h ...
-python scripts/batch_ingest.py             # ingère les résultats
-
-# Post-traitement
-python scripts/fix_names.py
-```
-
-### Claude Desktop
-
-Ajouter dans `~/Library/Application Support/Claude/claude_desktop_config.json` :
-
-```json
-{
-  "mcpServers": {
-    "second-brain": {
-      "command": "/path/to/second-brain/.venv/bin/python",
-      "args": ["-m", "second_brain.mcp_server"],
-      "cwd": "/path/to/second-brain"
-    }
-  }
-}
-```
-
-### ChatGPT Desktop (OpenAI Secure MCP Tunnel)
-
-**Setup (une seule fois)**
-
-```bash
-# 1. Télécharger tunnel-client
-#    https://platform.openai.com/settings/organization/tunnels
-cp ~/Downloads/tunnel-client /path/to/second-brain/
-chmod +x /path/to/second-brain/tunnel-client
-
-# 2. Créer un tunnel sur platform.openai.com → Settings → Tunnels
-#    Ajouter dans .env :
-echo "CONTROL_PLANE_API_KEY=sk-..." >> .env   # clé API du tunnel
-echo "OPENAI_TUNNEL_ID=tunnel_xxx" >> .env    # optionnel, pour init
-
-# 3. Initialiser le profil
-source .env
-./tunnel-client init \
-  --sample sample_mcp_http \
-  --profile second-brain \
-  --tunnel-id "$OPENAI_TUNNEL_ID" \
-  --mcp-server-url http://127.0.0.1:8000/mcp
-
-# 4. Activer le démarrage automatique (une seule fois)
-docker update --restart=always neo4j
-launchctl load ~/Library/LaunchAgents/com.secondbrain.mcp.plist
-launchctl load ~/Library/LaunchAgents/com.secondbrain.tunnel.plist
-
-# 5. Dans ChatGPT Desktop → Paramètres → Connecteurs → Ajouter
-#    Type : Tunnel · Tunnel ID : tunnel_xxx (pas d'URL)
-```
-
-Après ça : Neo4j, le serveur MCP HTTP et le tunnel démarrent automatiquement à chaque login. Aucune intervention manuelle.
-
-**Vérification**
-
-```bash
-# Les deux services doivent afficher un PID (pas de tiret)
-launchctl list | grep secondbrain
-# 24627  0  com.secondbrain.mcp
-# 18432  0  com.secondbrain.tunnel
-
-# Neo4j
-docker ps --filter name=neo4j --format "{{.Status}}"
-# Up X hours
-
-# Logs en cas de problème
-tail -f ~/.second-brain/logs/mcp_launchd_err.log
-tail -f ~/.second-brain/logs/tunnel_launchd_err.log
-```
+</details>
 
 ---
 
 ## Outils MCP disponibles
 
-| Outil | Paramètres | Utilisation |
+| Outil | Paramètres | Description |
 |---|---|---|
-| `get_context` | `topic: str` | Recherche textuelle dans tout le graphe |
-| `get_project_status` | `name: str` | État d'un projet ou d'une venture |
+| `get_context` | `topic: str`, `date_after?: str` | Recherche textuelle dans tout le graphe |
+| `get_project_status` | `name: str` | État d'un projet ou d'une venture (ontologie : Venture + Projet = BusinessEntity) |
 | `get_open_decisions` | `domain?: str` | Décisions ouvertes, filtrables par domaine |
 | `get_stale_decisions` | `threshold_days=180` | Décisions inactives depuis N jours |
 | `update_node_status` | `node_id: str, new_status: str` | Mise à jour de statut via uuid |
-| `add_episode` | `content: str, title?: str` | Ingère un résumé de conversation dans le graphe (30-60 s) |
+| `add_episode` | `content: str, title?: str` | Ingère un résumé de conversation dans le graphe |
+| `second_brain_v2_probe` | `message?: str` | Test de présence + nombre de nœuds |
 
 ---
 
 ## Statut
 
-En production — graphe bootstrappé depuis un export historique de conversations, utilisé quotidiennement avec Claude Desktop et ChatGPT Desktop.
+V2 en production — stack pyoxigraph/instructor, zéro Docker.
 
-Prochaine étape : ingestion live (mise à jour du graphe après chaque conversation).
+Prochaine étape : scripts de bootstrap bulk (ré-ingestion de l'historique de conversations).
 
 ---
 
 ## Références
 
-- [Graphiti — Build Temporal Context Graphs for AI Agents](https://github.com/getzep/graphiti)
-- [Zep: A Temporal Knowledge Graph Architecture for Agent Memory](https://arxiv.org/abs/2501.13956)
+- [Oxigraph — RDF graph database](https://github.com/oxigraph/oxigraph)
+- [instructor — structured LLM outputs](https://github.com/instructor-ai/instructor)
 - [Model Context Protocol — Specification](https://spec.modelcontextprotocol.io)
 - [OpenAI Secure MCP Tunnel](https://platform.openai.com/settings/organization/tunnels)
