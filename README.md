@@ -103,7 +103,7 @@ Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour le détail complet des composants
 
 ```bash
 # 1. Clone et environnement Python
-git clone https://github.com/YOUR_USERNAME/second-brain
+git clone https://github.com/plugbee/second-brain
 cd second-brain
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
