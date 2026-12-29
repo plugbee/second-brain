@@ -53,21 +53,7 @@ Le graphe devient une mémoire partagée entre tous les LLMs. Ce que tu décides
 
 ## Architecture
 
-```
-Claude Desktop
-      │  stdio
-      ▼
-second_brain/mcp_server.py           5 outils MCP
-      │  Cypher
-      ▼
-Neo4j :7687  ◄──────────────────  scripts/bootstrap_openai.py
-      ▲                                  ou bootstrap_batch.py + batch_ingest.py
-      │  streamable-http /mcp
-tunnel-client (OpenAI Secure MCP Tunnel)
-      │  tunnel_id
-      ▼
-ChatGPT Desktop
-```
+![Architecture détaillée](docs/architecture-detail.svg)
 
 Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour le détail complet des composants.
 
