@@ -21,11 +21,7 @@ En pratique : un solopreneur ou dirigeant multi-projets peut passer des années 
 
 Un graphe de connaissance local, accessible depuis n'importe quel LLM via le protocole MCP.
 
-```
-Claude Desktop  ──── MCP stdio ───────────────────────────┐
-                                                           ├──→  FastMCP :8000  ──→  Neo4j :7687
-ChatGPT Desktop ── OpenAI Secure MCP Tunnel (tunnel_id) ──┘
-```
+![Architecture](docs/architecture.svg)
 
 Le graphe devient une mémoire partagée entre tous les LLMs. Ce que tu décides avec Claude, GPT le sait aussi.
 

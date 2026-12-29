@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" width="760" height="200" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="mp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#10A37F"/>
+    </marker>
+    <marker id="ms" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="760" height="200" fill="#F8FAFC" rx="12"/>
+
+  <!-- Local machine boundary -->
+  <rect x="354" y="10" width="398" height="180" rx="10" fill="none" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="6 3"/>
+  <text x="372" y="26" font-size="9" font-weight="500" fill="#94A3B8" letter-spacing="0.5">LOCAL MACHINE</text>
+
+  <!-- Claude Desktop -->
+  <rect x="12" y="30" width="148" height="52" rx="8" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.5"/>
+  <text x="86" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="#5B21B6">Claude Desktop</text>
+  <text x="86" y="70" text-anchor="middle" font-size="10" fill="#7C3AED">Anthropic</text>
+
+  <!-- ChatGPT -->
+  <rect x="12" y="118" width="148" height="52" rx="8" fill="#D1FAE5" stroke="#10A37F" stroke-width="1.5"/>
+  <text x="86" y="140" text-anchor="middle" font-size="13" font-weight="600" fill="#065F46">ChatGPT</text>
+  <text x="86" y="158" text-anchor="middle" font-size="10" fill="#10A37F">chatgpt.com</text>
+
+  <!-- Claude → FastMCP -->
+  <line x1="160" y1="56" x2="368" y2="97" stroke="#7C3AED" stroke-width="1.5" marker-end="url(#mp)"/>
+  <rect x="196" y="57" width="80" height="16" rx="4" fill="#F8FAFC"/>
+  <text x="236" y="69" text-anchor="middle" font-size="9" font-weight="500" fill="#7C3AED">MCP stdio</text>
+
+  <!-- ChatGPT → FastMCP -->
+  <line x1="160" y1="144" x2="368" y2="103" stroke="#10A37F" stroke-width="1.5" marker-end="url(#mg)"/>
+  <rect x="182" y="128" width="120" height="16" rx="4" fill="#F8FAFC"/>
+  <text x="242" y="140" text-anchor="middle" font-size="9" font-weight="500" fill="#10A37F">Secure MCP Tunnel</text>
+
+  <!-- FastMCP server -->
+  <rect x="372" y="72" width="162" height="56" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.5"/>
+  <text x="453" y="96" text-anchor="middle" font-size="13" font-weight="600" fill="#312E81">FastMCP server</text>
+  <text x="453" y="114" text-anchor="middle" font-size="10" fill="#4F46E5">localhost:8000/mcp</text>
+
+  <!-- FastMCP → Neo4j -->
+  <line x1="534" y1="100" x2="586" y2="100" stroke="#64748B" stroke-width="1.5" marker-end="url(#ms)"/>
+  <rect x="537" y="84" width="46" height="14" rx="3" fill="#F8FAFC"/>
+  <text x="560" y="95" text-anchor="middle" font-size="9" font-weight="500" fill="#64748B">Cypher</text>
+
+  <!-- Neo4j -->
+  <rect x="588" y="72" width="148" height="56" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+  <text x="662" y="96" text-anchor="middle" font-size="13" font-weight="600" fill="#0C4A6E">Neo4j</text>
+  <text x="662" y="114" text-anchor="middle" font-size="10" fill="#0284C7">localhost:7687</text>
+</svg>
