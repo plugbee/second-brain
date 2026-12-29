@@ -76,8 +76,8 @@ Résultat attendu : liste des décisions au statut `ouverte` dans le graphe.
 
 ### 3. ChatGPT Desktop
 
-Vérifier d'abord que le connecteur est actif :
-Paramètres → Connecteurs → `second-brain` → statut vert.
+Vérifier d'abord que le plugin est actif :
+chatgpt.com → ton workspace → Plugins → Second Brain MCP → statut activé.
 
 Même prompt que Claude :
 
@@ -107,7 +107,7 @@ Résultat attendu : nœud `Projet` correspondant avec statut et décisions liée
 | `curl :8000` timeout | `mcp_server` KO | `launchctl kickstart -k gui/$(id -u)/com.secondbrain.mcp` |
 | `/healthz` KO | `tunnel-client` KO | `launchctl kickstart -k gui/$(id -u)/com.secondbrain.tunnel` |
 | Claude ne voit pas les outils | Config Claude Desktop absente | Vérifier `claude_desktop_config.json` |
-| ChatGPT connecteur gris | Tunnel non connecté | Vérifier `/healthz` puis relancer le tunnel |
+| ChatGPT ne voit pas les outils | Plugin désactivé ou tunnel KO | chatgpt.com → Plugins → Second Brain MCP → Enable ; vérifier `/healthz` |
 | Outils répondent "aucun résultat" | Neo4j vide ou KO | `docker ps --filter name=neo4j` |
 
 ---
@@ -225,13 +225,22 @@ Ce graphe est partagé entre Claude et ChatGPT — toute mise à jour est imméd
 
 ---
 
-## ChatGPT Desktop
+## ChatGPT
 
-Connecteur : Paramètres → Connecteurs → `second-brain`  
+Plugin : **chatgpt.com** → ton workspace → Plugins → "Second Brain MCP" → Enable  
+(L'ancien parcours ChatGPT Desktop → Paramètres → Connecteurs ne fonctionne plus.)
+
 Tunnel ID : voir `~/.config/tunnel-client/second-brain.yaml` (`tunnel_id:`)  
 Le tunnel doit afficher un PID dans `launchctl list | grep secondbrain`.
 
-**System prompt** — à coller dans ChatGPT Desktop → Paramètres → Personnalisation → Instructions personnalisées :
+**Reconnexion si le plugin a disparu**
+
+1. chatgpt.com → workspace → Plugins → `+` → Add custom MCP server → Tunnel
+2. Saisir le `tunnel_id` (voir `~/.config/tunnel-client/second-brain.yaml`)
+3. Installer et activer le plugin
+4. Tester : *"Appelle second_brain_v2_probe avec message='test'"* → doit retourner `SECOND_BRAIN_V2_OK — test`
+
+**System prompt** — à coller dans chatgpt.com → Paramètres → Personnalisation → Instructions personnalisées :
 
 _(texte identique à Claude — même prompt des deux côtés)_
 
@@ -289,7 +298,7 @@ python scripts/bootstrap_batch.py --clean
 
 ```
 .env                          → clés API (ANTHROPIC, NEO4J, CONTROL_PLANE_API_KEY)
-second_brain/mcp_server.py    → serveur MCP (5 outils)
+second_brain/mcp_server.py    → serveur MCP (7 outils)
 second_brain/ontology.py      → types d'entités extraites
 config/domains.json           → liste des domaines
 scripts/bootstrap_*.py        → ingestion historique
