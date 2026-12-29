@@ -1,9 +1,18 @@
-graphiti-core>=0.3
+# ── Graph store (replaces Neo4j) ───────────────────────────────────────────
+pyoxigraph>=0.3
+
+# ── LLM extraction (replaces Graphiti) ────────────────────────────────────
+instructor[anthropic]>=1.0
 anthropic>=0.30
+openai>=1.0            # Ollama compatibility via OpenAI-compatible API
+
+# ── Embeddings + deduplication ─────────────────────────────────────────────
 fastembed>=0.3
+
+# ── MCP server ─────────────────────────────────────────────────────────────
 mcp>=1.0
-fastapi>=0.115
-uvicorn[standard]>=0.30
+uvicorn[standard]>=0.30  # required by FastMCP streamable-http transport
+
+# ── Utilities ──────────────────────────────────────────────────────────────
 python-dotenv>=1.0
-neo4j>=5.0
-scikit-learn>=1.4
+numpy>=1.26

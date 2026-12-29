@@ -1,8 +1,10 @@
 """
 Ontologie du Second Brain.
 
-Définit les 10 types d'entités extraites des conversations + le prompt d'extraction.
+Définit les 10 types d'entités extraites des conversations.
 Les domaines sont chargés depuis config/domains.json pour permettre la personnalisation.
+
+Ces classes Pydantic sont utilisées directement par instructor pour l'extraction structurée.
 """
 
 from __future__ import annotations
@@ -74,6 +76,7 @@ class Personne(BaseModel):
     Domaine par défaut : People (peut être Sales, Customer, Partnerships selon contexte).
     """
 
+    name: str = Field(..., description="Nom complet de la personne tel qu'écrit dans le texte")
     role: str | None = Field(
         None,
         description="Rôle ou titre professionnel (ex: CTO, formateur, DRH, responsable formation)",
@@ -100,6 +103,7 @@ class Organisation(BaseModel):
     Domaine par défaut : Partnerships (peut être Customer, Sales, Legal selon contexte).
     """
 
+    name: str = Field(..., description="Nom de l'organisation tel qu'écrit dans le texte")
     type_org: str | None = Field(
         None,
         description="Type : client, partenaire, employeur, prospect, organisme public, école...",
@@ -122,6 +126,8 @@ class Venture(BaseModel):
     Domaine par défaut : Strategy.
     """
 
+    name: str = Field(..., description="Nom de la venture tel qu'écrit dans le texte")
+    summary: str | None = Field(None, description="Description courte de la venture")
     statut: str | None = Field(
         None,
         description="Statut actuel : actif, pause, pivot, abandonné, exploration",
@@ -140,6 +146,8 @@ class Projet(BaseModel):
     Domaine par défaut : Product (peut être Tech, Marketing, Sales selon contexte).
     """
 
+    name: str = Field(..., description="Nom du projet tel qu'écrit dans le texte")
+    summary: str | None = Field(None, description="Description courte du projet")
     statut: str | None = Field(
         None,
         description="Statut : en cours, terminé, suspendu, planifié, annulé, expiré",
@@ -170,6 +178,7 @@ class Decision(BaseModel):
     Domaine par défaut : Strategy (peut être Finance, Legal, Product selon contexte).
     """
 
+    name: str = Field(..., description="Titre court de la décision (5-10 mots)")
     enonce: str | None = Field(
         None,
         description="Formulation courte et précise de la décision",
@@ -196,6 +205,7 @@ class Technologie(BaseModel):
     Domaine par défaut : Tech.
     """
 
+    name: str = Field(..., description="Nom exact de la technologie tel qu'écrit dans le texte")
     categorie: str | None = Field(
         None,
         description="Catégorie : frontend, backend, infra, messaging, streaming, database, AI, automation, CRM, analytics...",
@@ -215,6 +225,7 @@ class Probleme(BaseModel):
     Domaine par défaut : Tech (peut être Operations, Finance, Legal selon contexte).
     """
 
+    name: str = Field(..., description="Titre court du problème (5-10 mots)")
     description: str | None = Field(
         None,
         description="Description du problème en une phrase",
@@ -241,6 +252,7 @@ class Solution(BaseModel):
     Domaine par défaut : Tech (suit le domaine du Problème résolu).
     """
 
+    name: str = Field(..., description="Titre court de la solution (5-10 mots)")
     description: str | None = Field(
         None,
         description="Description de la solution en une à deux phrases",
@@ -267,6 +279,7 @@ class Contrainte(BaseModel):
     Domaine par défaut : Strategy (peut être Finance, Personal, Legal selon contexte).
     """
 
+    name: str = Field(..., description="Titre court de la contrainte (5-10 mots)")
     enonce: str | None = Field(
         None,
         description="Formulation courte et précise de la contrainte",
@@ -289,6 +302,7 @@ class Unknown(BaseModel):
     programmes institutionnels (ex: Qualiopi, GAR, Edu-Up) non couverts par les types existants.
     """
 
+    name: str = Field(..., description="Nom de l'entité tel qu'écrit dans le texte")
     raw_text: str | None = Field(
         None,
         description="Texte brut de l'entité telle que mentionnée dans la conversation",
@@ -313,8 +327,6 @@ class Unknown(BaseModel):
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-# dict[str, type[BaseModel]] — format attendu par graphiti_core.add_episode(entity_types=...)
-# Unknown en dernier : positionné comme fallback dans le schema d'extraction
 ENTITY_TYPES: dict[str, type[BaseModel]] = {
     "Personne": Personne,
     "Organisation": Organisation,

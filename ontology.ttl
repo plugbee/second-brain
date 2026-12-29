@@ -1,0 +1,160 @@
+@prefix sb:   <https://second-brain.plugbee.io/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix dc:   <http://purl.org/dc/elements/1.1/> .
+
+# ── Ontology declaration ───────────────────────────────────────────────────
+
+<https://second-brain.plugbee.io/ontology> a owl:Ontology ;
+    dc:title       "Second Brain Ontology" ;
+    dc:description "Personal knowledge graph — entities, decisions, projects and constraints." .
+
+# ── Root class ─────────────────────────────────────────────────────────────
+
+sb:Entity a owl:Class ;
+    rdfs:label   "Entity" ;
+    rdfs:comment "Root class for all Second Brain entities." .
+
+# ── Mid-level classes (ontological reasoning via rdfs:subClassOf*) ─────────
+
+sb:BusinessEntity a owl:Class ;
+    rdfs:subClassOf sb:Entity ;
+    rdfs:label   "Business Entity" ;
+    rdfs:comment "Any entity related to professional or entrepreneurial activity." .
+
+sb:KnowledgeEntity a owl:Class ;
+    rdfs:subClassOf sb:Entity ;
+    rdfs:label   "Knowledge Entity" ;
+    rdfs:comment "Decisions, constraints, problems, solutions — epistemic content." .
+
+# ── Concrete classes ───────────────────────────────────────────────────────
+
+sb:Venture a owl:Class ;
+    rdfs:subClassOf sb:BusinessEntity ;
+    rdfs:label   "Venture" ;
+    rdfs:comment "An entrepreneurial venture owned by the user." .
+
+sb:Projet a owl:Class ;
+    rdfs:subClassOf sb:BusinessEntity ;
+    rdfs:label   "Project" ;
+    rdfs:comment "A time-bounded initiative within a venture." .
+
+sb:Organisation a owl:Class ;
+    rdfs:subClassOf sb:BusinessEntity ;
+    rdfs:label   "Organisation" ;
+    rdfs:comment "A named company, school, institution, or organism." .
+
+sb:Personne a owl:Class ;
+    rdfs:subClassOf sb:Entity ;
+    rdfs:label   "Person" ;
+    rdfs:comment "A named individual: client, partner, collaborator." .
+
+sb:Decision a owl:Class ;
+    rdfs:subClassOf sb:KnowledgeEntity ;
+    rdfs:label   "Decision" ;
+    rdfs:comment "A choice taken or still pending." .
+
+sb:Contrainte a owl:Class ;
+    rdfs:subClassOf sb:KnowledgeEntity ;
+    rdfs:label   "Constraint" ;
+    rdfs:comment "A durable rule or limit the user imposes on themselves." .
+
+sb:Probleme a owl:Class ;
+    rdfs:subClassOf sb:KnowledgeEntity ;
+    rdfs:label   "Problem" ;
+    rdfs:comment "An incident, blocker, or dysfunction." .
+
+sb:Solution a owl:Class ;
+    rdfs:subClassOf sb:KnowledgeEntity ;
+    rdfs:label   "Solution" ;
+    rdfs:comment "A concrete resolution applied to a problem." .
+
+sb:Technologie a owl:Class ;
+    rdfs:subClassOf sb:Entity ;
+    rdfs:label   "Technology" ;
+    rdfs:comment "A tool, framework, language, or technical service." .
+
+sb:Unknown a owl:Class ;
+    rdfs:subClassOf sb:Entity ;
+    rdfs:label   "Unknown" ;
+    rdfs:comment "Fallback for significant entities that fit no other class." .
+
+# ── Datatype properties ────────────────────────────────────────────────────
+
+sb:name a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "name" .
+
+sb:summary a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "summary" .
+
+sb:statut a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "status" .
+
+sb:domaine a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "domain" .
+
+sb:enonce a owl:DatatypeProperty ;
+    rdfs:domain sb:KnowledgeEntity ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "statement" .
+
+sb:contexte a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "context" .
+
+sb:description a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "description" .
+
+sb:role a owl:DatatypeProperty ;
+    rdfs:domain sb:Personne ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "role" .
+
+sb:categorie a owl:DatatypeProperty ;
+    rdfs:domain sb:Technologie ;
+    rdfs:range  xsd:string ;
+    rdfs:label  "category" .
+
+sb:createdAt a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:dateTime ;
+    rdfs:label  "created at" .
+
+sb:updatedAt a owl:DatatypeProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  xsd:dateTime ;
+    rdfs:label  "updated at" .
+
+# ── Object properties (relationships) ─────────────────────────────────────
+
+sb:lieeA a owl:ObjectProperty ;
+    rdfs:domain sb:Entity ;
+    rdfs:range  sb:Entity ;
+    rdfs:label  "linked to" .
+
+sb:utilise a owl:ObjectProperty ;
+    rdfs:domain sb:BusinessEntity ;
+    rdfs:range  sb:Technologie ;
+    rdfs:label  "uses" .
+
+sb:concerne a owl:ObjectProperty ;
+    rdfs:domain sb:Decision ;
+    rdfs:range  sb:BusinessEntity ;
+    rdfs:label  "concerns" .
+
+sb:aResolu a owl:ObjectProperty ;
+    rdfs:domain sb:Probleme ;
+    rdfs:range  sb:Solution ;
+    rdfs:label  "resolved by" .
