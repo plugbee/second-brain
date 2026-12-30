@@ -1,5 +1,7 @@
 [🇬🇧 English](ARCHITECTURE.md)
 
+<img src="docs/second-brain-icon.svg" alt="Second Brain" height="48">
+
 # Architecture
 
 ## Vue d'ensemble

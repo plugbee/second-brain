@@ -1,5 +1,11 @@
 [🇬🇧 English](README.md)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/second-brain-logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/second-brain-logo-light.svg">
+  <img alt="Second Brain" src="docs/second-brain-logo-light.svg" height="60">
+</picture>
+
 # Second Brain
 
 > Une couche mémoire locale, agnostique et structurée qui s'intercale entre l'utilisateur et n'importe quel LLM — construisant en continu une représentation vivante de ses projets, décisions et raisonnements.

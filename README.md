@@ -1,5 +1,11 @@
 [🇫🇷 Français](README.fr.md)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/second-brain-logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/second-brain-logo-light.svg">
+  <img alt="Second Brain" src="docs/second-brain-logo-light.svg" height="60">
+</picture>
+
 # Second Brain
 
 > A local, LLM-agnostic, structured memory layer that sits between the user and any AI assistant — continuously building a living representation of their projects, decisions, and thinking.
