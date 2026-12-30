@@ -8,12 +8,7 @@
 
 Second Brain repose sur une architecture locale unique, exposée via deux points d'entrée selon le client IA utilisé.
 
-```
-Claude Desktop  ──── MCP stdio ───────────────────────────┐
-                                                           ├──→  FastMCP server  ──→  pyoxigraph (local)
-ChatGPT         ── OpenAI Secure MCP Tunnel (tunnel_id) ──┘      (second_brain/      ~/.second-brain/graph/
-                                                                   mcp_server.py)
-```
+![Vue d'ensemble de l'architecture](docs/architecture.svg)
 
 Un seul processus. Un seul graphe. Deux clients.
 
@@ -135,17 +130,7 @@ Config : `~/Library/Application Support/Claude/claude_desktop_config.json`
 
 ChatGPT ne peut pas appeler un serveur MCP local en stdio. La solution officielle d'OpenAI est le **Secure MCP Tunnel** : le client `tunnel-client` ouvre une connexion sortante vers le control plane OpenAI. ChatGPT accède au serveur via un `tunnel_id`, sans URL exposée.
 
-```
-ChatGPT
-      ↓  (tunnel_id)
-OpenAI control plane
-      ↓  (long poll via tunnel-client)
-tunnel-client  [local]
-      ↓  HTTP POST /mcp
-mcp_server.py --http  [localhost:8000]
-      ↓
-pyoxigraph  [~/.second-brain/graph/]
-```
+![Flux ChatGPT tunnel](docs/diagram-tunnel.svg)
 
 **Configuration :** chatgpt.com → Plugins → Second Brain MCP → Enable
 
@@ -173,33 +158,11 @@ Domaines : `Strategy`, `Product`, `Sales`, `Marketing`, `Brand`, `Finance`, `Leg
 
 ### Lecture (session live)
 
-```
-Utilisateur ouvre une session ChatGPT ou Claude
-        ↓
-LLM appelle get_context(topic) ou get_project_status(name)
-        ↓
-mcp_server.py interroge pyoxigraph en SPARQL
-        ↓
-Contexte structuré retourné au LLM
-        ↓
-LLM répond avec le contexte complet
-```
+![Flux de lecture](docs/diagram-read.svg)
 
 ### Écriture (via add_episode)
 
-```
-Fin de conversation — utilisateur confirme la mise à jour
-        ↓
-LLM appelle add_episode(content)
-        ↓
-Ingestor → LLM (instructor) → entités Pydantic structurées
-        ↓
-Déduplication cosine (fastembed) → fusion ou création
-        ↓
-Triples RDF → pyoxigraph store
-        ↓
-Graphe mis à jour — visible immédiatement de Claude et ChatGPT
-```
+![Flux d'écriture](docs/diagram-write.svg)
 
 ---
 

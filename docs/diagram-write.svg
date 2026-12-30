@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 110" width="760" height="110"
+     font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="760" height="110" fill="#F8FAFC" rx="12"/>
+
+  <!-- Step 1: LLM -->
+  <rect x="10" y="27" width="100" height="56" rx="8" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="60" y="51" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">LLM</text>
+  <text x="60" y="67" text-anchor="middle" font-size="9" fill="#64748B">user confirms</text>
+
+  <!-- Step 2: FastMCP -->
+  <rect x="140" y="27" width="100" height="56" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.5"/>
+  <text x="190" y="49" text-anchor="middle" font-size="11" font-weight="600" fill="#312E81">FastMCP</text>
+  <text x="190" y="64" text-anchor="middle" font-size="9" fill="#4F46E5">add_episode()</text>
+  <text x="190" y="78" text-anchor="middle" font-size="9" fill="#6366F1">tool call</text>
+
+  <!-- Step 3: Ingestor -->
+  <rect x="270" y="27" width="100" height="56" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+  <text x="320" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#92400E">Ingestor</text>
+  <text x="320" y="64" text-anchor="middle" font-size="9" fill="#D97706">instructor</text>
+  <text x="320" y="78" text-anchor="middle" font-size="9" fill="#B45309">+ LLM extract</text>
+
+  <!-- Step 4: Dedup -->
+  <rect x="400" y="27" width="100" height="56" rx="8" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.5"/>
+  <text x="450" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#5B21B6">Dedup</text>
+  <text x="450" y="64" text-anchor="middle" font-size="9" fill="#8B5CF6">fastembed</text>
+  <text x="450" y="78" text-anchor="middle" font-size="9" fill="#7C3AED">cosine ≥ 0.92</text>
+
+  <!-- Step 5: pyoxigraph -->
+  <rect x="530" y="27" width="100" height="56" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
+  <text x="580" y="49" text-anchor="middle" font-size="11" font-weight="600" fill="#065F46">pyoxigraph</text>
+  <text x="580" y="64" text-anchor="middle" font-size="9" fill="#059669">write triples</text>
+  <text x="580" y="78" text-anchor="middle" font-size="9" fill="#10B981">RDF store</text>
+
+  <!-- Step 6: Synced -->
+  <rect x="660" y="27" width="90" height="56" rx="8" fill="#D1FAE5" stroke="#10A37F" stroke-width="1.5"/>
+  <text x="705" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#065F46">Updated</text>
+  <text x="705" y="64" text-anchor="middle" font-size="9" fill="#10A37F">immediately</text>
+  <text x="705" y="78" text-anchor="middle" font-size="9" fill="#059669">visible</text>
+
+  <!-- Arrows -->
+  <line x1="110" y1="55" x2="140" y2="55" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="240" y1="55" x2="270" y2="55" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="370" y1="55" x2="400" y2="55" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="500" y1="55" x2="530" y2="55" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="630" y1="55" x2="660" y2="55" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>

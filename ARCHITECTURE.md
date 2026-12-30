@@ -8,12 +8,7 @@
 
 Second Brain runs on a single local architecture, exposed via two entry points depending on the AI client used.
 
-```
-Claude Desktop  ──── MCP stdio ───────────────────────────┐
-                                                           ├──→  FastMCP server  ──→  pyoxigraph (local)
-ChatGPT         ── OpenAI Secure MCP Tunnel (tunnel_id) ──┘      (second_brain/      ~/.second-brain/graph/
-                                                                   mcp_server.py)
-```
+![Architecture overview](docs/architecture.svg)
 
 One process. One graph. Two clients.
 
@@ -135,17 +130,7 @@ Config: `~/Library/Application Support/Claude/claude_desktop_config.json`
 
 ChatGPT cannot call a local MCP server over stdio. The official OpenAI solution is the **Secure MCP Tunnel**: the `tunnel-client` opens an outbound connection to the OpenAI control plane. ChatGPT accesses the server via a `tunnel_id`, with no exposed URL.
 
-```
-ChatGPT
-      ↓  (tunnel_id)
-OpenAI control plane
-      ↓  (long poll via tunnel-client)
-tunnel-client  [local]
-      ↓  HTTP POST /mcp
-mcp_server.py --http  [localhost:8000]
-      ↓
-pyoxigraph  [~/.second-brain/graph/]
-```
+![ChatGPT tunnel flow](docs/diagram-tunnel.svg)
 
 **Configuration:** chatgpt.com → Plugins → Second Brain MCP → Enable
 
@@ -173,33 +158,11 @@ Domains: `Strategy`, `Product`, `Sales`, `Marketing`, `Brand`, `Finance`, `Legal
 
 ### Read (live session)
 
-```
-User opens a ChatGPT or Claude session
-        ↓
-LLM calls get_context(topic) or get_project_status(name)
-        ↓
-mcp_server.py queries pyoxigraph via SPARQL
-        ↓
-Structured context returned to the LLM
-        ↓
-LLM replies with full context
-```
+![Read flow](docs/diagram-read.svg)
 
 ### Write (via add_episode)
 
-```
-End of conversation — user confirms update
-        ↓
-LLM calls add_episode(content)
-        ↓
-Ingestor → LLM (instructor) → structured Pydantic entities
-        ↓
-Cosine deduplication (fastembed) → merge or create
-        ↓
-RDF triples → pyoxigraph store
-        ↓
-Graph updated — immediately visible from Claude and ChatGPT
-```
+![Write flow](docs/diagram-write.svg)
 
 ---
 
