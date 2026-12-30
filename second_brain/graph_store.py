@@ -28,8 +28,8 @@ DEFAULT_STORE_DIR = Path.home() / ".second-brain" / "graph"
 
 # String datatype properties accepted by add_entity
 _STR_PROPS = {
-    "name", "summary", "statut", "domaine", "enonce",
-    "contexte", "description", "role", "categorie",
+    "name", "summary", "status", "domain", "statement",
+    "context", "description", "role", "category",
 }
 
 SPARQL_PREFIXES = f"""

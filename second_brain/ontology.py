@@ -1,10 +1,8 @@
 """
-Ontologie du Second Brain.
+Second Brain ontology — entity types for extraction and graph storage.
 
-Définit les 10 types d'entités extraites des conversations.
-Les domaines sont chargés depuis config/domains.json pour permettre la personnalisation.
-
-Ces classes Pydantic sont utilisées directement par instructor pour l'extraction structurée.
+Pydantic classes used directly by instructor for structured LLM extraction.
+Domains loaded from config/domains.json for easy customization.
 """
 
 from __future__ import annotations
@@ -14,328 +12,324 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-# ── Domains ───────────────────────────────────────────────────────────────────
+# ── Domains ────────────────────────────────────────────────────────────────
 
 _DOMAINS_PATH = Path(__file__).parent.parent / "config" / "domains.json"
 DOMAINS: list[str] = json.loads(_DOMAINS_PATH.read_text())["domains"]
 _DOMAINS_ENUM = ", ".join(DOMAINS)
 
 
-# ── Extraction system prompt ──────────────────────────────────────────────────
-# Injection dans un custom LLMClient wrapper si l'API Graphiti ne l'expose pas
-# directement. Peut aussi être fourni via graphiti.add_episode(custom_prompt=...)
-# dans les versions futures de graphiti-core.
+# ── Extraction system prompt ───────────────────────────────────────────────
 
-EXTRACTION_SYSTEM_PROMPT = f"""Tu es un extracteur d'entités structurées pour un système de mémoire personnelle (Second Brain).
+EXTRACTION_SYSTEM_PROMPT = f"""You are a named-entity extractor for a personal knowledge graph.
 
-## Types d'entités à extraire (9 types actifs)
+## Entity types (9 active types)
 
-1. **Personne** — personne physique nommée : dirigeants, clients, partenaires, formateurs, contacts business.
-2. **Organisation** — entreprise, école, institution, organisme nommé : clients, partenaires, prospects, organismes publics.
-3. **Venture** — venture entrepreneuriale de l'utilisateur (ex: Acme Corp, Projet Alpha).
-4. **Projet** — initiative technique ou opérationnelle délimitée dans le temps (ex: refonte site, Luna AI, campagne Meta Ads).
-5. **Decision** — choix pris ou en suspens (ex: "ne pas faire de levée de fonds", "viser Qualiopi 2027").
-6. **Technologie** — outil, framework, langage, plateforme, service tech (ex: Next.js, Neo4j, Kafka, Make).
-7. **Probleme** — incident, blocage, dysfonctionnement (tech ou opérationnel).
-8. **Solution** — résolution concrète apportée à un problème identifié.
-9. **Contrainte** — règle ou limite durable (financière, opérationnelle, personnelle).
+1. **Person** — named individual: executives, clients, partners, contacts.
+2. **Organisation** — named company, school, institution, or organism.
+3. **Venture** — an entrepreneurial venture owned by the user.
+4. **Project** — a time-bounded technical or operational initiative.
+5. **Decision** — a choice taken or still pending.
+6. **Technology** — a tool, framework, language, platform, or technical service.
+7. **Problem** — an incident, blocker, or dysfunction.
+8. **Solution** — a concrete resolution applied to a problem.
+9. **Constraint** — a durable rule or limit the user imposes on themselves.
 
-## Fallback : Unknown
+## Fallback: Unknown
 
-Si une entité est clairement significative mais ne rentre dans aucun des 9 types :
-- Créer un nœud **Unknown** avec `suggested_type` = meilleure proposition de nom de concept.
-- **Ne jamais forcer** une classification incorrecte — Unknown > mauvais type.
-- Unknown est un fallback automatique, jamais une cible d'extraction active.
+If an entity is clearly significant but fits none of the 9 types:
+- Create an **Unknown** node with `suggested_type` = best concept name.
+- Never force a wrong classification — Unknown beats a bad type.
+- Unknown is an automatic fallback, never an active extraction target.
 
-## Règles transversales
+## Cross-cutting rules
 
-- **Langue** : extraire les entités dans leur langue d'origine (français ou anglais), sans traduire.
-- **Domaine** : tagger chaque entité avec le domaine le plus pertinent parmi : {_DOMAINS_ENUM}.
-  Si plusieurs domaines s'appliquent, choisir le principal.
-- **Précision** : n'extraire que les entités explicitement mentionnées, pas des inférences vagues.
-- **Noms propres uniquement** pour Personne et Organisation — jamais de références génériques.
-- **Format de sortie** : JSON strict uniquement, aucun texte libre autour.
+- **Language**: extract entities in their original language (French or English), do not translate names.
+- **Domain**: tag each entity with the most relevant domain from: {_DOMAINS_ENUM}.
+  If multiple domains apply, choose the primary one.
+- **Precision**: only extract explicitly mentioned entities, not vague inferences.
+- **Proper nouns only** for Person and Organisation — never generic references.
+- **Output**: strict JSON only, no surrounding text.
 
-## Relations à inférer
+## Relationships to infer
 
-- TRAVAILLE_AVEC : Personne ↔ Venture / Projet
-- UTILISE : Projet / Venture → Technologie
-- A_RÉSOLU : Probleme → Solution
-- CONCERNE : Decision → Venture / Projet
-- EST_LIÉ_À : Unknown → [tout type]
+- uses: Project / Venture → Technology
+- resolvedBy: Problem → Solution
+- concerns: Decision → Venture / Project
+- linkedTo: Unknown → [any type]
 """
 
 
-# ── Entity types ──────────────────────────────────────────────────────────────
+# ── Entity types ───────────────────────────────────────────────────────────
 
-class Personne(BaseModel):
+class Person(BaseModel):
     """
-    Personne physique nommée dans une conversation.
-    Extraire : dirigeants, clients, partenaires, formateurs, contacts business.
-    Ne pas extraire : références génériques sans nom propre ("un client", "un développeur").
-    Domaine par défaut : People (peut être Sales, Customer, Partnerships selon contexte).
+    Named individual mentioned in a conversation.
+    Extract: executives, clients, partners, instructors, business contacts.
+    Do not extract: generic references without a proper name ("a client", "a developer").
+    Default domain: People (may be Sales, Customer, Partnerships depending on context).
     """
 
-    name: str = Field(..., description="Nom complet de la personne tel qu'écrit dans le texte")
+    name: str = Field(..., description="Full name of the person as written in the text")
     role: str | None = Field(
         None,
-        description="Rôle ou titre professionnel (ex: CTO, formateur, DRH, responsable formation)",
+        description="Professional role or title (e.g. CTO, instructor, HR director)",
     )
     organisation: str | None = Field(
         None,
-        description="Organisation ou entreprise d'appartenance",
+        description="Organisation or company they belong to",
     )
     relation_with_user: str | None = Field(
         None,
-        description="Nature de la relation avec l'utilisateur (client, partenaire, collaborateur, prospect, prestataire...)",
+        description="Nature of the relationship with the user (client, partner, collaborator, prospect, contractor...)",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "People",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
 class Organisation(BaseModel):
     """
-    Entreprise, école, institution ou organisme nommé.
-    Extraire : clients actuels et historiques, partenaires, prospects, organismes publics.
-    Ne pas extraire : entités sans nom propre ou trop génériques ("une école", "un grand compte").
-    Domaine par défaut : Partnerships (peut être Customer, Sales, Legal selon contexte).
+    Named company, school, institution, or organism.
+    Extract: current and past clients, partners, prospects, public bodies.
+    Do not extract: entities without a proper name or too generic ("a school", "a large account").
+    Default domain: Partnerships (may be Customer, Sales, Legal depending on context).
     """
 
-    name: str = Field(..., description="Nom de l'organisation tel qu'écrit dans le texte")
-    type_org: str | None = Field(
+    name: str = Field(..., description="Name of the organisation as written in the text")
+    org_type: str | None = Field(
         None,
-        description="Type : client, partenaire, employeur, prospect, organisme public, école...",
+        description="Type: client, partner, employer, prospect, public body, school...",
     )
-    secteur: str | None = Field(
+    sector: str | None = Field(
         None,
-        description="Secteur d'activité (EdTech, finance, industrie, collectivité, santé...)",
+        description="Industry sector (EdTech, finance, manufacturing, public sector, healthcare...)",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Partnerships",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
 class Venture(BaseModel):
     """
-    Venture entrepreneuriale appartenant à l'utilisateur.
-    Exemples : Acme Corp, Projet Alpha, My Startup.
-    Extraire uniquement les ventures de l'utilisateur, pas celles de tiers.
-    Domaine par défaut : Strategy.
+    Entrepreneurial venture owned by the user.
+    Examples: Acme Corp, Alpha Project, My Startup.
+    Extract only the user's own ventures, not those of third parties.
+    Default domain: Strategy.
     """
 
-    name: str = Field(..., description="Nom de la venture tel qu'écrit dans le texte")
-    summary: str | None = Field(None, description="Description courte de la venture")
-    statut: str | None = Field(
+    name: str = Field(..., description="Name of the venture as written in the text")
+    summary: str | None = Field(None, description="Short description of the venture")
+    status: str | None = Field(
         None,
-        description="Statut actuel : actif, pause, pivot, abandonné, exploration",
+        description="Current status: active, paused, pivot, abandoned, exploring",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Strategy",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
-class Projet(BaseModel):
+class Project(BaseModel):
     """
-    Projet technique ou opérationnel avec un objectif délimité dans le temps.
-    Exemples : refonte site Acme, Luna AI, campagne ads rentrée 2026.
-    Distinct d'une Venture : un Projet est une initiative dans le cadre d'une Venture.
-    Domaine par défaut : Product (peut être Tech, Marketing, Sales selon contexte).
+    Technical or operational project with a time-bounded objective.
+    Examples: Acme site redesign, Luna AI, back-to-school ads campaign.
+    Distinct from a Venture: a Project is an initiative within a Venture.
+    Default domain: Product (may be Tech, Marketing, Sales depending on context).
     """
 
-    name: str = Field(..., description="Nom du projet tel qu'écrit dans le texte")
-    summary: str | None = Field(None, description="Description courte du projet")
-    statut: str | None = Field(
+    name: str = Field(..., description="Name of the project as written in the text")
+    summary: str | None = Field(None, description="Short description of the project")
+    status: str | None = Field(
         None,
-        description="Statut : en cours, terminé, suspendu, planifié, annulé, expiré",
+        description="Status: in_progress, done, suspended, planned, cancelled",
     )
-    venture_parent: str | None = Field(
+    parent_venture: str | None = Field(
         None,
-        description="Nom de la Venture parente (ex: Acme Corp, My Startup)",
+        description="Name of the parent Venture (e.g. Acme Corp, My Startup)",
     )
-    date_debut: str | None = Field(
+    start_date: str | None = Field(
         None,
-        description="Date de début estimée ou réelle au format YYYY-MM",
+        description="Estimated or actual start date in YYYY-MM format",
     )
-    date_fin: str | None = Field(
+    end_date: str | None = Field(
         None,
-        description="Date de fin estimée ou réelle au format YYYY-MM",
+        description="Estimated or actual end date in YYYY-MM format",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Product",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
 class Decision(BaseModel):
     """
-    Décision prise ou en suspens par l'utilisateur.
-    Exemples : "ne pas faire de levée de fonds", "viser Qualiopi 2027", "abandonner le marché UK".
-    Extraire aussi les décisions ouvertes (questions non encore tranchées).
-    Domaine par défaut : Strategy (peut être Finance, Legal, Product selon contexte).
+    A choice taken or still pending by the user.
+    Examples: "no VC funding", "target Qualiopi 2027", "exit UK market".
+    Also extract open decisions (questions not yet resolved).
+    Default domain: Strategy (may be Finance, Legal, Product depending on context).
     """
 
-    name: str = Field(..., description="Titre court de la décision (5-10 mots)")
-    enonce: str | None = Field(
+    name: str = Field(..., description="Short title of the decision (5-10 words)")
+    statement: str | None = Field(
         None,
-        description="Formulation courte et précise de la décision",
+        description="Short, precise formulation of the decision",
     )
-    statut: str | None = Field(
+    status: str | None = Field(
         None,
-        description="Statut : prise, ouverte, abandonnée, reconsidérée, expirée",
+        description="Status: decided, open, abandoned, reconsidered, expired",
     )
-    contexte: str | None = Field(
+    context: str | None = Field(
         None,
-        description="Contexte ou raison principale de la décision",
+        description="Context or main reason behind the decision",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Strategy",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
-class Technologie(BaseModel):
+class Technology(BaseModel):
     """
-    Outil, framework, langage, plateforme ou service technique.
-    Exemples : Next.js, Neo4j, Kafka, Flink, AWS, Vercel, Make, Google Sheets, Mistral.
-    Extraire même si mentionné brièvement comme choix ou comparaison technologique.
-    Domaine par défaut : Tech.
+    Tool, framework, language, platform, or technical service.
+    Examples: Next.js, pyoxigraph, Kafka, Flink, AWS, Vercel, Make, Google Sheets, Mistral.
+    Extract even if mentioned briefly as a choice or technical comparison.
+    Default domain: Tech.
     """
 
-    name: str = Field(..., description="Nom exact de la technologie tel qu'écrit dans le texte")
-    categorie: str | None = Field(
+    name: str = Field(..., description="Exact name of the technology as written in the text")
+    category: str | None = Field(
         None,
-        description="Catégorie : frontend, backend, infra, messaging, streaming, database, AI, automation, CRM, analytics...",
+        description="Category: frontend, backend, infra, messaging, streaming, database, AI, automation, CRM, analytics...",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Tech",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
-class Probleme(BaseModel):
+class Problem(BaseModel):
     """
-    Problème, incident, blocage ou dysfonctionnement rencontré.
-    Exemples : "erreur Docker Desktop", "problème connexion GAR", "plafond virement insuffisant".
-    Extraire les problèmes techniques et opérationnels substantiels.
-    Ignorer les problèmes triviaux résolus en une ligne sans intérêt mémoriel.
-    Domaine par défaut : Tech (peut être Operations, Finance, Legal selon contexte).
+    Problem, incident, blocker, or dysfunction encountered.
+    Examples: "Docker Desktop error", "GAR connection issue", "insufficient transfer limit".
+    Extract substantial technical and operational problems.
+    Ignore trivial issues resolved in one line with no memory value.
+    Default domain: Tech (may be Operations, Finance, Legal depending on context).
     """
 
-    name: str = Field(..., description="Titre court du problème (5-10 mots)")
+    name: str = Field(..., description="Short title of the problem (5-10 words)")
     description: str | None = Field(
         None,
-        description="Description du problème en une phrase",
+        description="Description of the problem in one sentence",
     )
-    contexte: str | None = Field(
+    context: str | None = Field(
         None,
-        description="Contexte : quelle Venture ou Projet est impactée",
+        description="Context: which Venture or Project is affected",
     )
-    statut: str | None = Field(
+    status: str | None = Field(
         None,
-        description="Statut : résolu, ouvert, contourné",
+        description="Status: resolved, open, workaround",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Tech",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
 class Solution(BaseModel):
     """
-    Résolution concrète apportée à un problème identifié.
-    Extraire uniquement quand la solution est clairement formulée et actionnable.
-    Lier au Problème résolu et à la Technologie utilisée si applicable.
-    Domaine par défaut : Tech (suit le domaine du Problème résolu).
+    Concrete resolution applied to an identified problem.
+    Extract only when the solution is clearly formulated and actionable.
+    Link to the resolved Problem and the Technology used if applicable.
+    Default domain: Tech (follows the domain of the resolved Problem).
     """
 
-    name: str = Field(..., description="Titre court de la solution (5-10 mots)")
+    name: str = Field(..., description="Short title of the solution (5-10 words)")
     description: str | None = Field(
         None,
-        description="Description de la solution en une à deux phrases",
+        description="Description of the solution in one or two sentences",
     )
-    probleme_resolu: str | None = Field(
+    resolved_problem: str | None = Field(
         None,
-        description="Nom ou description courte du problème résolu",
+        description="Name or short description of the resolved problem",
     )
-    technologie: str | None = Field(
+    technology: str | None = Field(
         None,
-        description="Technologie centrale utilisée dans la solution (si applicable)",
+        description="Core technology used in the solution (if applicable)",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Tech",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
-class Contrainte(BaseModel):
+class Constraint(BaseModel):
     """
-    Contrainte ou règle durable que l'utilisateur s'impose.
-    Exemples : "bootstrap only — pas de VC", "maximum 2 ventures actives", "lean first — preuve avant scale".
-    Extraire les contraintes structurelles et durables, pas les limitations ponctuelles.
-    Domaine par défaut : Strategy (peut être Finance, Personal, Legal selon contexte).
+    A durable rule or limit the user imposes on themselves.
+    Examples: "bootstrap only — no VC", "maximum 2 active ventures", "lean first — proof before scale".
+    Extract structural and durable constraints, not one-off limitations.
+    Default domain: Strategy (may be Finance, Personal, Legal depending on context).
     """
 
-    name: str = Field(..., description="Titre court de la contrainte (5-10 mots)")
-    enonce: str | None = Field(
+    name: str = Field(..., description="Short title of the constraint (5-10 words)")
+    statement: str | None = Field(
         None,
-        description="Formulation courte et précise de la contrainte",
+        description="Short, precise formulation of the constraint",
     )
-    type_contrainte: str | None = Field(
+    constraint_type: str | None = Field(
         None,
-        description="Type : financière, opérationnelle, personnelle, légale, stratégique",
+        description="Type: financial, operational, personal, legal, strategic",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Strategy",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
 class Unknown(BaseModel):
     """
-    FALLBACK — entité significative qui ne rentre dans aucun des 9 types définis.
-    Ne jamais utiliser si un autre type convient. Préférer Unknown à un mauvais type.
-    Cas d'usage typiques : concepts métier récurrents, événements, KPIs, partenariats formels,
-    programmes institutionnels (ex: Qualiopi, GAR, Edu-Up) non couverts par les types existants.
+    FALLBACK — significant entity that fits none of the 9 defined types.
+    Never use if another type fits. Prefer Unknown over a wrong type.
+    Typical use cases: recurring business concepts, events, KPIs, formal partnerships,
+    institutional programs not covered by existing types.
     """
 
-    name: str = Field(..., description="Nom de l'entité tel qu'écrit dans le texte")
+    name: str = Field(..., description="Name of the entity as written in the text")
     raw_text: str | None = Field(
         None,
-        description="Texte brut de l'entité telle que mentionnée dans la conversation",
+        description="Raw text of the entity as mentioned in the conversation",
     )
     suggested_type: str | None = Field(
         None,
-        description="Meilleure proposition de nom de concept (ex: Programme, KPI, Partenariat, Événement, Dispositif...)",
+        description="Best concept name proposal (e.g. Program, KPI, Partnership, Event, Scheme...)",
     )
     occurrences: int = Field(
         1,
-        description="Nombre de fois mentionné dans cette conversation",
+        description="Number of times mentioned in this conversation",
     )
     conversation_ids: list[str] = Field(
         default_factory=list,
-        description="IDs des conversations sources",
+        description="Source conversation IDs",
     )
-    domaine: str = Field(
+    domain: str = Field(
         "Operations",
-        description=f"Domaine principal. Valeurs autorisées : {_DOMAINS_ENUM}",
+        description=f"Primary domain. Allowed values: {_DOMAINS_ENUM}",
     )
 
 
-# ── Public API ────────────────────────────────────────────────────────────────
+# ── Public API ─────────────────────────────────────────────────────────────
 
 ENTITY_TYPES: dict[str, type[BaseModel]] = {
-    "Personne": Personne,
+    "Person":       Person,
     "Organisation": Organisation,
-    "Venture": Venture,
-    "Projet": Projet,
-    "Decision": Decision,
-    "Technologie": Technologie,
-    "Probleme": Probleme,
-    "Solution": Solution,
-    "Contrainte": Contrainte,
-    "Unknown": Unknown,
+    "Venture":      Venture,
+    "Project":      Project,
+    "Decision":     Decision,
+    "Technology":   Technology,
+    "Problem":      Problem,
+    "Solution":     Solution,
+    "Constraint":   Constraint,
+    "Unknown":      Unknown,
 }

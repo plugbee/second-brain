@@ -35,7 +35,7 @@ sb:Venture a owl:Class ;
     rdfs:label   "Venture" ;
     rdfs:comment "An entrepreneurial venture owned by the user." .
 
-sb:Projet a owl:Class ;
+sb:Project a owl:Class ;
     rdfs:subClassOf sb:BusinessEntity ;
     rdfs:label   "Project" ;
     rdfs:comment "A time-bounded initiative within a venture." .
@@ -45,7 +45,7 @@ sb:Organisation a owl:Class ;
     rdfs:label   "Organisation" ;
     rdfs:comment "A named company, school, institution, or organism." .
 
-sb:Personne a owl:Class ;
+sb:Person a owl:Class ;
     rdfs:subClassOf sb:Entity ;
     rdfs:label   "Person" ;
     rdfs:comment "A named individual: client, partner, collaborator." .
@@ -55,12 +55,12 @@ sb:Decision a owl:Class ;
     rdfs:label   "Decision" ;
     rdfs:comment "A choice taken or still pending." .
 
-sb:Contrainte a owl:Class ;
+sb:Constraint a owl:Class ;
     rdfs:subClassOf sb:KnowledgeEntity ;
     rdfs:label   "Constraint" ;
     rdfs:comment "A durable rule or limit the user imposes on themselves." .
 
-sb:Probleme a owl:Class ;
+sb:Problem a owl:Class ;
     rdfs:subClassOf sb:KnowledgeEntity ;
     rdfs:label   "Problem" ;
     rdfs:comment "An incident, blocker, or dysfunction." .
@@ -70,7 +70,7 @@ sb:Solution a owl:Class ;
     rdfs:label   "Solution" ;
     rdfs:comment "A concrete resolution applied to a problem." .
 
-sb:Technologie a owl:Class ;
+sb:Technology a owl:Class ;
     rdfs:subClassOf sb:Entity ;
     rdfs:label   "Technology" ;
     rdfs:comment "A tool, framework, language, or technical service." .
@@ -92,22 +92,22 @@ sb:summary a owl:DatatypeProperty ;
     rdfs:range  xsd:string ;
     rdfs:label  "summary" .
 
-sb:statut a owl:DatatypeProperty ;
+sb:status a owl:DatatypeProperty ;
     rdfs:domain sb:Entity ;
     rdfs:range  xsd:string ;
     rdfs:label  "status" .
 
-sb:domaine a owl:DatatypeProperty ;
+sb:domain a owl:DatatypeProperty ;
     rdfs:domain sb:Entity ;
     rdfs:range  xsd:string ;
     rdfs:label  "domain" .
 
-sb:enonce a owl:DatatypeProperty ;
+sb:statement a owl:DatatypeProperty ;
     rdfs:domain sb:KnowledgeEntity ;
     rdfs:range  xsd:string ;
     rdfs:label  "statement" .
 
-sb:contexte a owl:DatatypeProperty ;
+sb:context a owl:DatatypeProperty ;
     rdfs:domain sb:Entity ;
     rdfs:range  xsd:string ;
     rdfs:label  "context" .
@@ -118,12 +118,12 @@ sb:description a owl:DatatypeProperty ;
     rdfs:label  "description" .
 
 sb:role a owl:DatatypeProperty ;
-    rdfs:domain sb:Personne ;
+    rdfs:domain sb:Person ;
     rdfs:range  xsd:string ;
     rdfs:label  "role" .
 
-sb:categorie a owl:DatatypeProperty ;
-    rdfs:domain sb:Technologie ;
+sb:category a owl:DatatypeProperty ;
+    rdfs:domain sb:Technology ;
     rdfs:range  xsd:string ;
     rdfs:label  "category" .
 
@@ -139,22 +139,22 @@ sb:updatedAt a owl:DatatypeProperty ;
 
 # ── Object properties (relationships) ─────────────────────────────────────
 
-sb:lieeA a owl:ObjectProperty ;
+sb:linkedTo a owl:ObjectProperty ;
     rdfs:domain sb:Entity ;
     rdfs:range  sb:Entity ;
     rdfs:label  "linked to" .
 
-sb:utilise a owl:ObjectProperty ;
+sb:uses a owl:ObjectProperty ;
     rdfs:domain sb:BusinessEntity ;
-    rdfs:range  sb:Technologie ;
+    rdfs:range  sb:Technology ;
     rdfs:label  "uses" .
 
-sb:concerne a owl:ObjectProperty ;
+sb:concerns a owl:ObjectProperty ;
     rdfs:domain sb:Decision ;
     rdfs:range  sb:BusinessEntity ;
     rdfs:label  "concerns" .
 
-sb:aResolu a owl:ObjectProperty ;
-    rdfs:domain sb:Probleme ;
+sb:resolvedBy a owl:ObjectProperty ;
+    rdfs:domain sb:Problem ;
     rdfs:range  sb:Solution ;
     rdfs:label  "resolved by" .

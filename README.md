@@ -1,75 +1,77 @@
+[🇫🇷 Français](README.fr.md)
+
 # Second Brain
 
-> Une couche mémoire locale, agnostique et structurée qui s'intercale entre l'utilisateur et n'importe quel LLM — construisant en continu une représentation vivante de ses projets, décisions et raisonnements.
+> A local, LLM-agnostic, structured memory layer that sits between the user and any AI assistant — continuously building a living representation of their projects, decisions, and thinking.
 
 ---
 
-## Le problème
+## The problem
 
-Les assistants IA d'aujourd'hui souffrent de plusieurs limitations structurelles pour un usage professionnel intensif :
+Today's AI assistants have several structural limitations for intensive professional use:
 
-- **Silos de conversations** — des dizaines de fils sur des sujets différents, sans lien entre eux
-- **Contexte répété** — réexpliquer son contexte à chaque nouvelle session, avec chaque LLM
-- **Mémoire plate** — les LLMs stockent des bullet points, pas une compréhension structurée
-- **Lock-in plateforme** — Claude ne sait pas ce qu'on a décidé avec GPT, et vice versa
+- **Conversation silos** — dozens of threads on different topics, with no connection between them
+- **Repeated context** — re-explaining your situation every new session, with every LLM
+- **Flat memory** — LLMs store bullet points, not structured understanding
+- **Platform lock-in** — Claude doesn't know what you decided with GPT, and vice versa
 
-En pratique : un solopreneur ou dirigeant multi-projets peut passer des années à discuter avec des assistants IA sans qu'aucun d'eux développe un véritable modèle mental de ses projets, de ses décisions ou de l'évolution de sa réflexion.
+In practice: a solopreneur or multi-project founder can spend years talking with AI assistants without any of them building a genuine mental model of their projects, decisions, or the evolution of their thinking.
 
 ---
 
-## La solution
+## The solution
 
-Un graphe de connaissance local, accessible depuis n'importe quel LLM via le protocole MCP.
+A local knowledge graph, accessible from any LLM via the MCP protocol.
 
 ![Architecture](docs/architecture.svg)
 
-Le graphe devient une mémoire partagée entre tous les LLMs. Ce que tu décides avec Claude, GPT le sait aussi.
+The graph becomes a shared memory across all LLMs. What you decide with Claude, GPT knows too.
 
 ---
 
-## Ce que contient le graphe
+## What the graph contains
 
-- Ventures et projets actifs avec leur état courant
-- Décisions prises et leur contexte
-- Décisions ouvertes en suspens
-- Contraintes durables (bootstrap only, max N ventures actives…)
-- Problèmes rencontrés et solutions appliquées
-- Technologies utilisées par projet
-- Contacts, partenaires, organisations
+- Active ventures and projects with their current status
+- Decisions made and their context
+- Open decisions still pending
+- Durable constraints (bootstrap only, max N active ventures…)
+- Problems encountered and solutions applied
+- Technologies used per project
+- Contacts, partners, organisations
 
 ---
 
-## Principes clés
+## Key principles
 
-**100% local** — le graphe ne quitte jamais la machine. pyoxigraph stocke les triples RDF localement (format RocksDB, exportable en Turtle `.ttl`). Zéro Docker, zéro serveur.
+**100% local** — the graph never leaves the machine. pyoxigraph stores RDF triples locally (RocksDB format, exportable as Turtle `.ttl`). Zero Docker, zero server.
 
-**Agnostique au LLM** — fonctionne avec Claude Desktop et ChatGPT via MCP. L'extracteur est interchangeable : API Anthropic ou Ollama local.
+**LLM-agnostic** — works with Claude Desktop and ChatGPT via MCP. The extractor is interchangeable: Anthropic API or local Ollama.
 
-**Raisonnement ontologique** — SPARQL 1.1 avec `rdfs:subClassOf*` : une requête sur `BusinessEntity` retourne automatiquement Venture, Projet et Organisation. Impossible avec un graphe à labels plats.
+**Ontological reasoning** — SPARQL 1.1 with `rdfs:subClassOf*`: a query on `BusinessEntity` automatically returns Venture, Project and Organisation. Impossible with a flat-label graph.
 
-**Portable** — format RDF standard W3C. Import/export Turtle. Pas de lock-in base de données.
+**Portable** — W3C standard RDF format. Turtle import/export. No database lock-in.
 
 ---
 
 ## Architecture
 
-![Architecture détaillée](docs/architecture-detail.svg)
+![Detailed architecture](docs/architecture-detail.svg)
 
-Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour le détail complet des composants.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full component breakdown.
 
 ---
 
-## Stack technique
+## Tech stack
 
-| Composant | Technologie |
+| Component | Technology |
 |---|---|
-| Base de données graphe | [pyoxigraph](https://github.com/oxigraph/oxigraph) (embedded, `~/.second-brain/graph/`) |
-| Ontologie | RDFS/OWL Turtle (`ontology.ttl`) — hiérarchie de classes, SPARQL 1.1 |
-| Extracteur LLM | [instructor](https://github.com/instructor-ai/instructor) + Pydantic |
-| LLM backend | Anthropic API (`claude-haiku-4-5-20251001`) ou Ollama (local) |
+| Graph database | [pyoxigraph](https://github.com/oxigraph/oxigraph) (embedded, `~/.second-brain/graph/`) |
+| Ontology | RDFS/OWL Turtle (`ontology.ttl`) — class hierarchy, SPARQL 1.1 |
+| LLM extractor | [instructor](https://github.com/instructor-ai/instructor) + Pydantic |
+| LLM backend | Anthropic API (`claude-haiku-4-5-20251001`) or Ollama (local) |
 | Embedder / dedup | FastEmbed ONNX local (`paraphrase-multilingual-MiniLM-L12-v2`, 384 dim) |
-| Serveur MCP | FastMCP (`mcp` SDK) — stdio + streamable-http |
-| Tunnel ChatGPT | OpenAI Secure MCP Tunnel (`tunnel-client`) |
+| MCP server | FastMCP (`mcp` SDK) — stdio + streamable-http |
+| ChatGPT tunnel | OpenAI Secure MCP Tunnel (`tunnel-client`) |
 
 ---
 
@@ -79,27 +81,27 @@ Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour le détail complet des composants
 bash <(curl -fsSL https://raw.githubusercontent.com/plugbee/second-brain/main/install.sh)
 ```
 
-Le script gère tout en 5 minutes : venv, dépendances, config Claude Desktop, tunnel ChatGPT, services launchd.
+The script handles everything in 5 minutes: venv, dependencies, Claude Desktop config, ChatGPT tunnel, launchd services.
 
-**Prérequis** : macOS · Python 3.11+ · Git
+**Prerequisites**: macOS · Python 3.11+ · Git
 
 <details>
-<summary>Installation manuelle</summary>
+<summary>Manual installation</summary>
 
 ```bash
 # 1. Clone
 git clone https://github.com/plugbee/second-brain
 cd second-brain
 
-# 2. Environnement Python
+# 2. Python environment
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 3. Configuration
 cp .env.example .env
-# Remplir LLM_PROVIDER, ANTHROPIC_API_KEY (ou OLLAMA_BASE_URL), AGENT_NAME
+# Fill in LLM_PROVIDER, ANTHROPIC_API_KEY (or OLLAMA_BASE_URL), AGENT_NAME
 
-# 4. Claude Desktop — ajouter dans claude_desktop_config.json :
+# 4. Claude Desktop — add to claude_desktop_config.json:
 # {
 #   "mcpServers": {
 #     "second-brain": {
@@ -115,29 +117,29 @@ cp .env.example .env
 
 ---
 
-## Outils MCP disponibles
+## Available MCP tools
 
-| Outil | Paramètres | Description |
+| Tool | Parameters | Description |
 |---|---|---|
-| `get_context` | `topic: str`, `date_after?: str` | Recherche textuelle dans tout le graphe |
-| `get_project_status` | `name: str` | État d'un projet ou d'une venture (ontologie : Venture + Projet = BusinessEntity) |
-| `get_open_decisions` | `domain?: str` | Décisions ouvertes, filtrables par domaine |
-| `get_stale_decisions` | `threshold_days=180` | Décisions inactives depuis N jours |
-| `update_node_status` | `node_id: str, new_status: str` | Mise à jour de statut via uuid |
-| `add_episode` | `content: str, title?: str` | Ingère un résumé de conversation dans le graphe |
-| `second_brain_v2_probe` | `message?: str` | Test de présence + nombre de nœuds |
+| `get_context` | `topic: str`, `date_after?: str` | Full-text search across the entire graph |
+| `get_project_status` | `name: str` | Status of a project or venture (ontology: Venture + Project = BusinessEntity) |
+| `get_open_decisions` | `domain?: str` | Open decisions, filterable by domain |
+| `get_stale_decisions` | `threshold_days=180` | Decisions inactive for N days |
+| `update_node_status` | `node_id: str, new_status: str` | Status update via uuid |
+| `add_episode` | `content: str, title?: str` | Ingest a conversation summary into the graph |
+| `second_brain_v2_probe` | `message?: str` | Presence test + node count |
 
 ---
 
-## Statut
+## Status
 
-V2 en production — stack pyoxigraph/instructor, zéro Docker.
+V2 in production — pyoxigraph/instructor stack, zero Docker.
 
-Prochaine étape : scripts de bootstrap bulk (ré-ingestion de l'historique de conversations).
+Next step: bulk bootstrap scripts (re-ingestion of conversation history).
 
 ---
 
-## Références
+## References
 
 - [Oxigraph — RDF graph database](https://github.com/oxigraph/oxigraph)
 - [instructor — structured LLM outputs](https://github.com/instructor-ai/instructor)

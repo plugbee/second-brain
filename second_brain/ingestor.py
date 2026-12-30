@@ -17,21 +17,21 @@ from second_brain.graph_store import GraphStore
 from second_brain.llm_client import get_llm_client
 from second_brain.ontology import (
     EXTRACTION_SYSTEM_PROMPT,
-    Contrainte,
+    Constraint,
     Decision,
     Organisation,
-    Personne,
-    Probleme,
-    Projet,
+    Person,
+    Problem,
+    Project,
     Solution,
-    Technologie,
+    Technology,
     Unknown,
     Venture,
 )
 
 AnyEntity = Union[
-    Personne, Organisation, Venture, Projet, Decision,
-    Contrainte, Technologie, Probleme, Solution, Unknown,
+    Person, Organisation, Venture, Project, Decision,
+    Constraint, Technology, Problem, Solution, Unknown,
 ]
 
 
@@ -70,7 +70,6 @@ class Ingestor:
             existing_id = self.dedup.find_duplicate(name)
 
             if existing_id:
-                # Merge: update summary/statut if the new extraction adds info
                 update_props = {
                     k: v for k, v in entity_dict.items()
                     if k not in ("name", "uuid") and v

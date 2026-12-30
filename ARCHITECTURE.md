@@ -1,8 +1,10 @@
+[🇫🇷 Français](ARCHITECTURE.fr.md)
+
 # Architecture
 
-## Vue d'ensemble
+## Overview
 
-Second Brain repose sur une architecture locale unique, exposée via deux points d'entrée selon le client IA utilisé.
+Second Brain runs on a single local architecture, exposed via two entry points depending on the AI client used.
 
 ```
 Claude Desktop  ──── MCP stdio ───────────────────────────┐
@@ -11,105 +13,105 @@ ChatGPT         ── OpenAI Secure MCP Tunnel (tunnel_id) ──┘      (seco
                                                                    mcp_server.py)
 ```
 
-Un seul processus. Un seul graphe. Deux clients.
+One process. One graph. Two clients.
 
 ---
 
-## Composants
+## Components
 
-### 1. Graphe local (pyoxigraph)
+### 1. Local graph (pyoxigraph)
 
-Le cœur du système. Stocke une représentation structurée de l'utilisateur sous forme de triples RDF.
+The core of the system. Stores a structured representation of the user as RDF triples.
 
-**Nœuds extraits :**
+**Extracted node types:**
 
-| Type | Classe parente | Description |
+| Type | Parent class | Description |
 |---|---|---|
-| `Personne` | `Entity` | Contacts, partenaires, clients nommés |
-| `Organisation` | `BusinessEntity` | Entreprises, écoles, organismes |
-| `Venture` | `BusinessEntity` | Ventures entrepreneuriales de l'utilisateur |
-| `Projet` | `BusinessEntity` | Initiatives délimitées dans le temps |
-| `Decision` | `KnowledgeEntity` | Décisions prises ou en suspens |
-| `Technologie` | `Entity` | Outils, frameworks, services techniques |
-| `Probleme` | `KnowledgeEntity` | Incidents, blocages, dysfonctionnements |
-| `Solution` | `KnowledgeEntity` | Résolutions apportées à un problème |
-| `Contrainte` | `KnowledgeEntity` | Règles ou limites durables |
-| `Unknown` | `Entity` | Fallback pour les entités significatives non couvertes |
+| `Person` | `Entity` | Named contacts, partners, clients |
+| `Organisation` | `BusinessEntity` | Companies, schools, institutions |
+| `Venture` | `BusinessEntity` | Entrepreneurial ventures owned by the user |
+| `Project` | `BusinessEntity` | Time-bounded initiatives |
+| `Decision` | `KnowledgeEntity` | Choices taken or still pending |
+| `Technology` | `Entity` | Tools, frameworks, technical services |
+| `Problem` | `KnowledgeEntity` | Incidents, blockers, dysfunctions |
+| `Solution` | `KnowledgeEntity` | Resolutions applied to a problem |
+| `Constraint` | `KnowledgeEntity` | Durable rules or limits |
+| `Unknown` | `Entity` | Fallback for significant entities not covered |
 
-**Hiérarchie ontologique** (définie dans `ontology.ttl`) :
+**Ontological hierarchy** (defined in `ontology.ttl`):
 
 ```
 Entity
 ├── BusinessEntity
 │   ├── Venture
-│   ├── Projet
+│   ├── Project
 │   └── Organisation
 ├── KnowledgeEntity
 │   ├── Decision
-│   ├── Contrainte
-│   ├── Probleme
+│   ├── Constraint
+│   ├── Problem
 │   └── Solution
-├── Technologie
-├── Personne
+├── Technology
+├── Person
 └── Unknown
 ```
 
-Une requête SPARQL sur `BusinessEntity` via `rdfs:subClassOf*` retourne automatiquement Venture, Projet et Organisation — c'est le raisonnement ontologique que Cypher ne peut pas faire nativement.
+A SPARQL query on `BusinessEntity` via `rdfs:subClassOf*` automatically returns Venture, Project and Organisation — this is the ontological reasoning that Cypher cannot do natively.
 
-**Technologie :** [pyoxigraph](https://github.com/oxigraph/oxigraph) — moteur RDF Rust, `pip install pyoxigraph`, stockage RocksDB dans `~/.second-brain/graph/`. Portable : export Turtle (`.ttl`) standard W3C.
+**Technology:** [pyoxigraph](https://github.com/oxigraph/oxigraph) — Rust RDF engine, `pip install pyoxigraph`, RocksDB storage at `~/.second-brain/graph/`. Portable: W3C standard Turtle (`.ttl`) export.
 
 ---
 
-### 2. Extracteur d'entités (instructor + LLM)
+### 2. Entity extractor (instructor + LLM)
 
-**[`second_brain/ingestor.py`]** — extraction structurée depuis le texte :
+**[`second_brain/ingestor.py`]** — structured extraction from text:
 
-- Reçoit un texte (résumé de conversation, épisode)
-- Passe le texte au LLM via [instructor](https://github.com/instructor-ai/instructor) avec les classes Pydantic de `ontology.py` comme schéma de sortie
-- Obtient une liste d'entités typées et validées
-- Déduplique par similarité cosine (fastembed, seuil 0.92) avant d'écrire
-- Écrit les triples RDF dans le store pyoxigraph
+- Receives a text (conversation summary, episode)
+- Passes the text to the LLM via [instructor](https://github.com/instructor-ai/instructor) with Pydantic classes from `ontology.py` as the output schema
+- Obtains a list of typed and validated entities
+- Deduplicates by cosine similarity (fastembed, threshold 0.92) before writing
+- Writes RDF triples to the pyoxigraph store
 
-**LLM backend interchangeable** (`second_brain/llm_client.py`) :
+**Interchangeable LLM backend** (`second_brain/llm_client.py`):
 - `LLM_PROVIDER=anthropic` → Anthropic API (`claude-haiku-4-5-20251001`)
-- `LLM_PROVIDER=ollama` → Ollama local (`llama3.2` ou autre)
+- `LLM_PROVIDER=ollama` → local Ollama (`llama3.2` or other)
 
-**Déduplication d'entités** (`second_brain/entity_dedup.py`) :
-- Embedding des noms via FastEmbed ONNX (MiniLM-L12, 384 dim, 50 langues)
-- Cache JSON dans `~/.second-brain/entity_embeddings.json`
-- Cosine similarity ≥ 0.92 → fusion avec l'entité existante
+**Entity deduplication** (`second_brain/entity_dedup.py`):
+- Name embedding via FastEmbed ONNX (MiniLM-L12, 384 dim, 50 languages)
+- JSON cache at `~/.second-brain/entity_embeddings.json`
+- Cosine similarity ≥ 0.92 → merge with existing entity
 
 ---
 
-### 3. Serveur MCP (FastMCP)
+### 3. MCP server (FastMCP)
 
-**[`second_brain/mcp_server.py`]** — un seul processus, deux transports :
+**[`second_brain/mcp_server.py`]** — one process, two transports:
 
 ```
-Mode stdio          → Claude Desktop (lancé par Claude Desktop directement)
-Mode streamable-http → OpenAI Secure MCP Tunnel → ChatGPT
-                        endpoint : http://127.0.0.1:8000/mcp
+stdio mode           → Claude Desktop (launched directly by Claude Desktop)
+streamable-http mode → OpenAI Secure MCP Tunnel → ChatGPT
+                       endpoint: http://127.0.0.1:8000/mcp
 ```
 
-**7 outils exposés :**
+**7 exposed tools:**
 
-| Outil | Description |
+| Tool | Description |
 |---|---|
-| `get_context(topic, date_after?)` | Recherche SPARQL full-text dans tous les nœuds |
-| `get_project_status(name)` | État d'un projet/venture — exploite `rdfs:subClassOf* BusinessEntity` |
-| `get_open_decisions(domain?)` | Décisions `statut=ouverte`, filtrables par domaine |
-| `get_stale_decisions(threshold_days=180)` | Décisions ouvertes depuis > N jours |
-| `update_node_status(node_id, new_status)` | Mise à jour statut via uuid |
+| `get_context(topic, date_after?)` | SPARQL full-text search across all nodes |
+| `get_project_status(name)` | Status of a project/venture — uses `rdfs:subClassOf* BusinessEntity` |
+| `get_open_decisions(domain?)` | Decisions with `status=open`, filterable by domain |
+| `get_stale_decisions(threshold_days=180)` | Open decisions for more than N days |
+| `update_node_status(node_id, new_status)` | Status update via uuid |
 | `add_episode(content, title?)` | Ingestion via Ingestor (instructor + pyoxigraph) |
-| `second_brain_v2_probe(message?)` | Test de présence + nombre de nœuds dans le graphe |
+| `second_brain_v2_probe(message?)` | Presence test + node count in the graph |
 
-**Statuts valides :** `prise`, `ouverte`, `abandonnée`, `reconsidérée`, `expirée` (décision) · `en cours`, `terminé`, `suspendu`, `planifié`, `annulé` (projet) · `actif`, `pause`, `pivot` (venture) · `résolu`, `ouvert`, `contourné` (problème)
+**Valid statuses:** `decided`, `open`, `abandoned`, `reconsidered`, `expired` (decision) · `in_progress`, `done`, `suspended`, `planned`, `cancelled` (project) · `active`, `paused`, `pivot` (venture) · `resolved`, `workaround` (problem)
 
 ---
 
-### 4. Point d'entrée Claude Desktop — MCP stdio
+### 4. Claude Desktop entry point — MCP stdio
 
-Claude Desktop supporte MCP nativement. Le serveur est déclaré dans la config Claude Desktop :
+Claude Desktop supports MCP natively. The server is declared in the Claude Desktop config:
 
 ```json
 {
@@ -123,13 +125,13 @@ Claude Desktop supporte MCP nativement. Le serveur est déclaré dans la config 
 }
 ```
 
-Config : `~/Library/Application Support/Claude/claude_desktop_config.json`
+Config: `~/Library/Application Support/Claude/claude_desktop_config.json`
 
 ---
 
-### 5. Point d'entrée ChatGPT — OpenAI Secure MCP Tunnel
+### 5. ChatGPT entry point — OpenAI Secure MCP Tunnel
 
-ChatGPT ne peut pas appeler un serveur MCP local en stdio. La solution officielle d'OpenAI est le **Secure MCP Tunnel** : le client `tunnel-client` ouvre une connexion sortante vers le control plane OpenAI. ChatGPT accède au serveur via un `tunnel_id`, sans URL exposée.
+ChatGPT cannot call a local MCP server over stdio. The official OpenAI solution is the **Secure MCP Tunnel**: the `tunnel-client` opens an outbound connection to the OpenAI control plane. ChatGPT accesses the server via a `tunnel_id`, with no exposed URL.
 
 ```
 ChatGPT
@@ -143,84 +145,84 @@ mcp_server.py --http  [localhost:8000]
 pyoxigraph  [~/.second-brain/graph/]
 ```
 
-**Configuration :** chatgpt.com → Plugins → Second Brain MCP → Enable
+**Configuration:** chatgpt.com → Plugins → Second Brain MCP → Enable
 
-**LaunchAgents (auto-start au login) :**
-- `com.secondbrain.mcp.plist` — serveur MCP HTTP en arrière-plan
-- `com.secondbrain.tunnel.plist` — tunnel-client en arrière-plan
+**LaunchAgents (auto-start at login):**
+- `com.secondbrain.mcp.plist` — MCP HTTP server in background
+- `com.secondbrain.tunnel.plist` — tunnel-client in background
 
 ---
 
-### 6. Ontologie
+### 6. Ontology
 
 **[`ontology.ttl`]** + **[`second_brain/ontology.py`]** + **[`config/domains.json`]**
 
-Deux couches complémentaires :
+Two complementary layers:
 
-1. **`ontology.ttl`** (RDFS/OWL Turtle) — définit la hiérarchie de classes et les propriétés. Chargée au démarrage dans le store pyoxigraph. Permet les requêtes SPARQL avec property paths (`rdfs:subClassOf*`).
+1. **`ontology.ttl`** (RDFS/OWL Turtle) — defines the class hierarchy and properties. Loaded at startup into the pyoxigraph store. Enables SPARQL queries with property paths (`rdfs:subClassOf*`).
 
-2. **`second_brain/ontology.py`** (Pydantic) — les mêmes 10 types sous forme de classes Pydantic avec champs et descriptions, utilisées par instructor pour l'extraction structurée.
+2. **`second_brain/ontology.py`** (Pydantic) — the same 10 types as Pydantic classes with fields and descriptions, used by instructor for structured extraction.
 
-Domaines : `Strategy`, `Product`, `Sales`, `Marketing`, `Brand`, `Finance`, `Legal`, `Tech`, `Operations`, `People`, `Customer`, `Partnerships`, `Personal`
-
----
-
-## Flux de données
-
-### Lecture (session live)
-
-```
-Utilisateur ouvre une session ChatGPT ou Claude
-        ↓
-LLM appelle get_context(topic) ou get_project_status(name)
-        ↓
-mcp_server.py interroge pyoxigraph en SPARQL
-        ↓
-Contexte structuré retourné au LLM
-        ↓
-LLM répond avec le contexte complet
-```
-
-### Écriture (via add_episode)
-
-```
-Fin de conversation — utilisateur confirme la mise à jour
-        ↓
-LLM appelle add_episode(content)
-        ↓
-Ingestor → LLM (instructor) → entités Pydantic structurées
-        ↓
-Déduplication cosine (fastembed) → fusion ou création
-        ↓
-Triples RDF → pyoxigraph store
-        ↓
-Graphe mis à jour — visible immédiatement de Claude et ChatGPT
-```
+Domains: `Strategy`, `Product`, `Sales`, `Marketing`, `Brand`, `Finance`, `Legal`, `Tech`, `Operations`, `People`, `Customer`, `Partnerships`, `Personal`
 
 ---
 
-## Stack technique
+## Data flow
 
-| Composant | Technologie | Version |
+### Read (live session)
+
+```
+User opens a ChatGPT or Claude session
+        ↓
+LLM calls get_context(topic) or get_project_status(name)
+        ↓
+mcp_server.py queries pyoxigraph via SPARQL
+        ↓
+Structured context returned to the LLM
+        ↓
+LLM replies with full context
+```
+
+### Write (via add_episode)
+
+```
+End of conversation — user confirms update
+        ↓
+LLM calls add_episode(content)
+        ↓
+Ingestor → LLM (instructor) → structured Pydantic entities
+        ↓
+Cosine deduplication (fastembed) → merge or create
+        ↓
+RDF triples → pyoxigraph store
+        ↓
+Graph updated — immediately visible from Claude and ChatGPT
+```
+
+---
+
+## Tech stack
+
+| Component | Technology | Version |
 |---|---|---|
-| Graphe | [pyoxigraph](https://github.com/oxigraph/oxigraph) (embedded, `~/.second-brain/`) | 0.3+ |
-| Ontologie | RDFS/OWL Turtle (`ontology.ttl`) | SPARQL 1.1 |
-| Extracteur | [instructor](https://github.com/instructor-ai/instructor) + Pydantic | 1.0+ |
+| Graph | [pyoxigraph](https://github.com/oxigraph/oxigraph) (embedded, `~/.second-brain/`) | 0.3+ |
+| Ontology | RDFS/OWL Turtle (`ontology.ttl`) | SPARQL 1.1 |
+| Extractor | [instructor](https://github.com/instructor-ai/instructor) + Pydantic | 1.0+ |
 | LLM (Anthropic) | Claude Haiku | claude-haiku-4-5-20251001 |
-| LLM (Ollama) | llama3.2 (ou autre) | — |
+| LLM (Ollama) | llama3.2 (or other) | — |
 | Embedder / dedup | FastEmbed ONNX (MiniLM-L12, 384 dim) | fastembed 0.3+ |
-| Serveur MCP | [FastMCP](https://github.com/jlowin/fastmcp) (`mcp` SDK) | 1.27.x |
-| Transport stdio | MCP stdio natif | — |
-| Transport HTTP | Streamable HTTP (`/mcp`) | — |
-| Tunnel ChatGPT | [OpenAI Secure MCP Tunnel](https://platform.openai.com/settings/organization/tunnels) | tunnel-client |
+| MCP server | [FastMCP](https://github.com/jlowin/fastmcp) (`mcp` SDK) | 1.27.x |
+| stdio transport | Native MCP stdio | — |
+| HTTP transport | Streamable HTTP (`/mcp`) | — |
+| ChatGPT tunnel | [OpenAI Secure MCP Tunnel](https://platform.openai.com/settings/organization/tunnels) | tunnel-client |
 | Runtime | Python 3.11 (venv `.venv/`) | — |
 
 ---
 
-## Ce qui reste ouvert
+## Open items
 
-- **Bootstrap bulk** — ré-ingestion de l'historique de conversations (export GDPR OpenAI) via l'Ingestor V2. Scripts V1 (Graphiti) dépréciés.
-- **Ingestion automatique** — déclenchement post-session sans confirmation manuelle.
-- **sqlite-vec** — remplacement du cache JSON de déduplication par une recherche vectorielle SQL pour les graphes > 50k nœuds.
-- **Dashboard** — visualisation locale de l'état du graphe.
-- **Linux** — le script `install.sh` est macOS-only pour l'instant (launchd).
+- **Bulk bootstrap** — re-ingestion of conversation history (OpenAI GDPR export) via the V2 Ingestor. V1 scripts (Graphiti) deprecated.
+- **Automatic ingestion** — post-session trigger without manual confirmation.
+- **sqlite-vec** — replace the JSON deduplication cache with SQL vector search for graphs > 50k nodes.
+- **Dashboard** — local graph state visualisation.
+- **Linux** — `install.sh` is macOS-only for now (launchd).

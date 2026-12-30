@@ -1,20 +1,4 @@
-# Current status
-
-⏺ La stack est complète.
-
-  Ce qui tourne :
-  - Neo4j, MCP HTTP, tunnel — auto-start launchd
-  - Claude Desktop — stdio managé nativement
-  - 6 outils MCP des deux côtés, system prompts symétriques
-
-  Ce que le système fait maintenant :
-  - Consulte le graphe en début de conversation quand c'est pertinent
-  - Propose de mettre à jour après les conversations importantes (avec confirmation)
-  - Challenge sur les décisions qui stagnent une fois par semaine
-  - Toute mise à jour Claude est visible depuis ChatGPT et vice versa
-
-  Prochaine étape naturelle si tu veux aller plus loin : Option C — ré-ingestion périodique des nouvelles conversations
-  en batch pour alimenter le graphe en volume, sans dépendre des confirmations manuelles.
+[🇫🇷 Français](RUNBOOK.fr.md)
 
 # Runbook — Second Brain
 
@@ -22,135 +6,118 @@
 
 | Service | URL |
 |---|---|
-| Neo4j Browser | http://localhost:7474 |
 | MCP server (HTTP) | http://127.0.0.1:8000/mcp |
 | tunnel-client health | http://127.0.0.1:8080/ui |
 
-Credentials Neo4j : `neo4j / <NEO4J_PASSWORD dans .env>`
-
 ---
 
-## Tests end-to-end
+## End-to-end tests
 
-### 1. Infrastructure (terminal, sans ouvrir Claude ni ChatGPT)
+### 1. Infrastructure (terminal, without opening Claude or ChatGPT)
 
 ```bash
-# MCP server HTTP répond
+# MCP server HTTP responds
 curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/mcp
-# → 406 (normal : le endpoint attend un POST JSON-RPC, pas un GET)
+# → 406 (normal: the endpoint expects a JSON-RPC POST, not a GET)
 
-# tunnel-client est connecté au control plane OpenAI
+# tunnel-client is connected to the OpenAI control plane
 curl -s http://127.0.0.1:8080/healthz
 curl -s http://127.0.0.1:8080/readyz
-# → "live" et "ready"
-
-# Neo4j répond
-curl -s http://localhost:7474 -o /dev/null -w "%{http_code}"
-# → 200
+# → "live" and "ready"
 ```
 
 ---
 
 ### 2. Claude Desktop
 
-Ouvrir une conversation et coller ce prompt :
+Open a conversation and paste this prompt:
 
 ```
-Utilise l'outil get_context avec le topic "[nom d'une de tes ventures]"
-et liste-moi les entités trouvées avec leur type et statut.
+Use the get_context tool with the topic "[name of one of your ventures]"
+and list the entities found with their type and status.
 ```
 
-Résultat attendu : Claude appelle `get_context`, retourne plusieurs nœuds
-(Venture, Projet, Décision…) liés au topic.
+Expected result: Claude calls `get_context`, returns several nodes
+(Venture, Project, Decision…) related to the topic.
 
-Second test — décisions ouvertes :
+Second test — open decisions:
 
 ```
-Utilise get_open_decisions et dis-moi combien de décisions
-sont encore ouvertes et dans quels domaines.
+Use get_open_decisions and tell me how many decisions
+are still open and in which domains.
 ```
 
-Résultat attendu : liste des décisions au statut `ouverte` dans le graphe.
+Expected result: list of decisions with status `open` in the graph.
 
 ---
 
 ### 3. ChatGPT Desktop
 
-Vérifier d'abord que le plugin est actif :
-chatgpt.com → ton workspace → Plugins → Second Brain MCP → statut activé.
+First verify the plugin is active:
+chatgpt.com → your workspace → Plugins → Second Brain MCP → status enabled.
 
-Même prompt que Claude :
-
-```
-Utilise l'outil get_context avec le topic "[nom d'une de tes ventures]"
-et liste-moi les entités trouvées avec leur type et statut.
-```
-
-Résultat attendu : identique à Claude. Si le connecteur répond,
-le tunnel fonctionne bout en bout.
-
-Test spécifique projet :
+Same prompt as Claude:
 
 ```
-Utilise get_project_status avec le nom "[nom d'un projet dans ton graphe]"
-et dis-moi ce que tu trouves.
+Use the get_context tool with the topic "[name of one of your ventures]"
+and list the entities found with their type and status.
 ```
 
-Résultat attendu : nœud `Projet` correspondant avec statut et décisions liées.
+Expected result: identical to Claude. If the connector responds,
+the tunnel works end-to-end.
+
+Specific project test:
+
+```
+Use get_project_status with the name "[name of a project in your graph]"
+and tell me what you find.
+```
+
+Expected result: matching `Project` node with status and linked decisions.
 
 ---
 
-### Diagnostic si un test échoue
+### Diagnosis if a test fails
 
-| Symptôme | Cause probable | Commande |
+| Symptom | Probable cause | Command |
 |---|---|---|
-| `curl :8000` timeout | `mcp_server` KO | `launchctl kickstart -k gui/$(id -u)/com.secondbrain.mcp` |
-| `/healthz` KO | `tunnel-client` KO | `launchctl kickstart -k gui/$(id -u)/com.secondbrain.tunnel` |
-| Claude ne voit pas les outils | Config Claude Desktop absente | Vérifier `claude_desktop_config.json` |
-| ChatGPT ne voit pas les outils | Plugin désactivé ou tunnel KO | chatgpt.com → Plugins → Second Brain MCP → Enable ; vérifier `/healthz` |
-| Outils répondent "aucun résultat" | Neo4j vide ou KO | `docker ps --filter name=neo4j` |
+| `curl :8000` timeout | `mcp_server` down | `launchctl kickstart -k gui/$(id -u)/com.secondbrain.mcp` |
+| `/healthz` KO | `tunnel-client` down | `launchctl kickstart -k gui/$(id -u)/com.secondbrain.tunnel` |
+| Claude doesn't see the tools | Claude Desktop config missing | Check `claude_desktop_config.json` |
+| ChatGPT doesn't see the tools | Plugin disabled or tunnel down | chatgpt.com → Plugins → Second Brain MCP → Enable; check `/healthz` |
+| Tools return "no results" | Graph empty or not initialised | Check `~/.second-brain/graph/` exists |
 
 ---
 
-## Vérifier que tout tourne
+## Check everything is running
 
 ```bash
-# Services launchd (doit afficher 2 PIDs numériques, exit 0)
+# launchd services (should show 2 numeric PIDs, exit 0)
 launchctl list | grep secondbrain
-
-# Neo4j
-docker ps --filter name=neo4j --format "{{.Status}}"
-
-# Claude Desktop → gère son propre process stdio, rien à vérifier
 ```
 
-Résultat attendu :
+Expected result:
 
 ```
 47995   0   com.secondbrain.tunnel
 24627   0   com.secondbrain.mcp
-Up X hours
 ```
 
 ---
 
-## Démarrer (si pas encore fait / après reboot)
+## Start services (after reboot or if not yet started)
 
-Neo4j et les services launchd démarrent **automatiquement** au login.  
-Si ce n'est pas le cas :
+launchd services start **automatically** at login.
+If not:
 
 ```bash
-# Neo4j
-docker start neo4j
-
-# Services MCP + tunnel
 launchctl load ~/Library/LaunchAgents/com.secondbrain.mcp.plist
 launchctl load ~/Library/LaunchAgents/com.secondbrain.tunnel.plist
 ```
 
 ---
 
-## Redémarrer un service
+## Restart a service
 
 ```bash
 # MCP server
@@ -158,19 +125,15 @@ launchctl kickstart -k gui/$(id -u)/com.secondbrain.mcp
 
 # tunnel-client
 launchctl kickstart -k gui/$(id -u)/com.secondbrain.tunnel
-
-# Neo4j
-docker restart neo4j
 ```
 
 ---
 
-## Stopper un service
+## Stop a service
 
 ```bash
 launchctl unload ~/Library/LaunchAgents/com.secondbrain.mcp.plist
 launchctl unload ~/Library/LaunchAgents/com.secondbrain.tunnel.plist
-docker stop neo4j
 ```
 
 ---
@@ -184,7 +147,7 @@ tail -f ~/.second-brain/logs/mcp_launchd_err.log
 # tunnel-client
 tail -f ~/.second-brain/logs/tunnel_launchd_err.log
 
-# Tous les logs
+# All logs
 ls ~/.second-brain/logs/
 ```
 
@@ -192,116 +155,113 @@ ls ~/.second-brain/logs/
 
 ## Claude Desktop
 
-Config MCP : `~/Library/Application Support/Claude/claude_desktop_config.json`  
-Le process stdio est géré par Claude Desktop — pas besoin d'intervention.
+MCP config: `~/Library/Application Support/Claude/claude_desktop_config.json`
+The stdio process is managed by Claude Desktop — no intervention needed.
 
-**System prompt** — à coller dans Claude Desktop → Paramètres → Instructions personnalisées :
+**System prompt** — paste in Claude Desktop → Settings → Custom instructions:
 
 ```
-Tu as accès à mon graphe de connaissance personnel via les outils MCP second-brain.
+You have access to my personal knowledge graph via the second-brain MCP tools.
 
-En début de conversation sur un projet, décision, contact ou sujet passé :
-- Appelle get_context() sur le sujet principal
-- Si un projet est mentionné : get_project_status()
-- Si une décision passée est pertinente : get_open_decisions()
+At the start of a conversation about a project, decision, contact, or past topic:
+- Call get_context() on the main subject
+- If a project is mentioned: get_project_status()
+- If a past decision is relevant: get_open_decisions()
 
-Quand je signale qu'une décision est réglée, abandonnée ou annulée :
-- Propose de mettre à jour via update_node_status()
+When I indicate a decision has been resolved, abandoned, or cancelled:
+- Propose updating it via update_node_status()
 
-En fin de conversation, si l'échange contient une décision, un projet ou une contrainte nouvelle :
-- Propose : « Veux-tu que je mette à jour le graphe ? »
-- Si oui : résume et appelle add_episode (30-60 s — prévenir avant)
-- Ne jamais appeler add_episode sans confirmation
+At the end of a conversation, if the exchange contains a new decision, project, or constraint:
+- Propose: "Do you want me to update the graph?"
+- If yes: summarise and call add_episode (30-60s — warn before)
+- Never call add_episode without confirmation
 
-Une fois par semaine :
-- Appelle get_stale_decisions(threshold_days=90) et interroge-moi sur la décision la plus ancienne non résolue
+Once a week:
+- Call get_stale_decisions(threshold_days=90) and ask me about the oldest unresolved decision
 
-N'utilise les outils MCP que lorsqu'ils apportent un contexte utile — pas pour les conversations sans lien avec mes projets.
+Only use the MCP tools when they add useful context — not for conversations unrelated to my projects.
 
-Rôle : bras droit stratégique qui connaît mes projets et me challenge sur ce qui stagne.
+Role: strategic right hand who knows my projects and challenges me on what stagnates.
 
-Ce graphe est partagé entre Claude et ChatGPT — toute mise à jour est immédiatement visible des deux côtés.
+This graph is shared between Claude and ChatGPT — any update is immediately visible from both sides.
 ```
 
 ---
 
 ## ChatGPT
 
-Plugin : **chatgpt.com** → ton workspace → Plugins → "Second Brain MCP" → Enable  
-(L'ancien parcours ChatGPT Desktop → Paramètres → Connecteurs ne fonctionne plus.)
+Plugin: **chatgpt.com** → your workspace → Plugins → "Second Brain MCP" → Enable
+(The old ChatGPT Desktop → Settings → Connectors path no longer works.)
 
-Tunnel ID : voir `~/.config/tunnel-client/second-brain.yaml` (`tunnel_id:`)  
-Le tunnel doit afficher un PID dans `launchctl list | grep secondbrain`.
+Tunnel ID: see `~/.config/tunnel-client/second-brain.yaml` (`tunnel_id:`)
+The tunnel must show a PID in `launchctl list | grep secondbrain`.
 
-**Reconnexion si le plugin a disparu**
+**Reconnect if the plugin has disappeared**
 
 1. chatgpt.com → workspace → Plugins → `+` → Add custom MCP server → Tunnel
-2. Saisir le `tunnel_id` (voir `~/.config/tunnel-client/second-brain.yaml`)
-3. Installer et activer le plugin
-4. Tester : *"Appelle second_brain_v2_probe avec message='test'"* → doit retourner `SECOND_BRAIN_V2_OK — test`
+2. Enter the `tunnel_id` (see `~/.config/tunnel-client/second-brain.yaml`)
+3. Install and activate the plugin
+4. Test: *"Call second_brain_v2_probe with message='test'"* → should return `SECOND_BRAIN_V2_OK — test`
 
-**System prompt** — à coller dans chatgpt.com → Paramètres → Personnalisation → Instructions personnalisées :
+**System prompt** — paste in chatgpt.com → Settings → Personalisation → Custom instructions:
 
-_(texte identique à Claude — même prompt des deux côtés)_
+_(identical text to Claude — same prompt on both sides)_
 
 ```
-Tu as accès à mon graphe de connaissance personnel via les outils MCP second-brain.
+You have access to my personal knowledge graph via the second-brain MCP tools.
 
-En début de conversation sur un projet, décision, contact ou sujet passé :
-- Appelle get_context() sur le sujet principal
-- Si un projet est mentionné : get_project_status()
-- Si une décision passée est pertinente : get_open_decisions()
+At the start of a conversation about a project, decision, contact, or past topic:
+- Call get_context() on the main subject
+- If a project is mentioned: get_project_status()
+- If a past decision is relevant: get_open_decisions()
 
-Quand je signale qu'une décision est réglée, abandonnée ou annulée :
-- Propose de mettre à jour via update_node_status()
+When I indicate a decision has been resolved, abandoned, or cancelled:
+- Propose updating it via update_node_status()
 
-En fin de conversation, si l'échange contient une décision, un projet ou une contrainte nouvelle :
-- Propose : « Veux-tu que je mette à jour le graphe ? »
-- Si oui : résume et appelle add_episode (30-60 s — prévenir avant)
-- Ne jamais appeler add_episode sans confirmation
+At the end of a conversation, if the exchange contains a new decision, project, or constraint:
+- Propose: "Do you want me to update the graph?"
+- If yes: summarise and call add_episode (30-60s — warn before)
+- Never call add_episode without confirmation
 
-Une fois par semaine :
-- Appelle get_stale_decisions(threshold_days=90) et interroge-moi sur la décision la plus ancienne non résolue
+Once a week:
+- Call get_stale_decisions(threshold_days=90) and ask me about the oldest unresolved decision
 
-N'utilise les outils MCP que lorsqu'ils apportent un contexte utile — pas pour les conversations sans lien avec mes projets.
+Only use the MCP tools when they add useful context — not for conversations unrelated to my projects.
 
-Rôle : bras droit stratégique qui connaît mes projets et me challenge sur ce qui stagne.
+Role: strategic right hand who knows my projects and challenges me on what stagnates.
 
-Ce graphe est partagé entre Claude et ChatGPT — toute mise à jour est immédiatement visible des deux côtés.
+This graph is shared between Claude and ChatGPT — any update is immediately visible from both sides.
 ```
 
 ---
 
-## Bootstrap (réingestion de l'historique)
+## Bootstrap (re-ingestion of history)
 
 ```bash
 cd /path/to/second-brain
 source .venv/bin/activate
 
-# Option rapide — Batch API (~$0.015 pour 800 conversations)
-python scripts/bootstrap_batch.py --dry-run   # vérifier avant
+# Check before running
+python scripts/bootstrap_batch.py --dry-run
 python scripts/bootstrap_batch.py
-# ... attendre 1-3h ...
+# ... wait 1-3h ...
 python scripts/batch_ingest.py
-python scripts/fix_names.py
 
-# Option qualité — Graphiti (~60 s/conversation, lent)
-python scripts/bootstrap_openai.py --delay 60
-
-# Tout repartir de zéro
+# Start over from scratch
 python scripts/bootstrap_batch.py --clean
 ```
 
 ---
 
-## Fichiers clés
+## Key files
 
 ```
-.env                          → clés API (ANTHROPIC, NEO4J, CONTROL_PLANE_API_KEY)
-second_brain/mcp_server.py    → serveur MCP (7 outils)
-second_brain/ontology.py      → types d'entités extraites
-config/domains.json           → liste des domaines
-scripts/bootstrap_*.py        → ingestion historique
-~/.config/tunnel-client/      → profil tunnel-client
-~/Library/LaunchAgents/       → plists launchd (mcp + tunnel)
+.env                          → API keys (ANTHROPIC, CONTROL_PLANE_API_KEY)
+second_brain/mcp_server.py    → MCP server (7 tools)
+second_brain/ontology.py      → extracted entity types
+config/domains.json           → domain list
+scripts/bootstrap_*.py        → history ingestion
+~/.config/tunnel-client/      → tunnel-client profile
+~/Library/LaunchAgents/       → launchd plists (mcp + tunnel)
+~/.second-brain/graph/        → pyoxigraph RocksDB store
 ```
