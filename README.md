@@ -151,3 +151,17 @@ Next step: bulk bootstrap scripts (re-ingestion of conversation history).
 - [instructor — structured LLM outputs](https://github.com/instructor-ai/instructor)
 - [Model Context Protocol — Specification](https://spec.modelcontextprotocol.io)
 - [OpenAI Secure MCP Tunnel](https://platform.openai.com/settings/organization/tunnels)
+
+---
+
+## Contributing
+
+Bug reports and pull requests are welcome. For major changes, open an issue first to discuss the approach.
+
+Please keep PRs focused — one concern per PR. The ontology (`ontology.ttl`) is the source of truth for entity types; any new type needs a corresponding entry there.
+
+---
+
+## License
+
+MIT © 2026 [Amine Lajmi / Plugbee](https://plugbee.com)

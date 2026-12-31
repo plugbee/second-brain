@@ -151,3 +151,17 @@ Prochaine étape : scripts de bootstrap bulk (ré-ingestion de l'historique de c
 - [instructor — structured LLM outputs](https://github.com/instructor-ai/instructor)
 - [Model Context Protocol — Spécification](https://spec.modelcontextprotocol.io)
 - [OpenAI Secure MCP Tunnel](https://platform.openai.com/settings/organization/tunnels)
+
+---
+
+## Contribuer
+
+Les rapports de bugs et les pull requests sont les bienvenus. Pour les changements importants, ouvrez d'abord une issue pour discuter de l'approche.
+
+Une PR = une préoccupation. L'ontologie (`ontology.ttl`) est la source de vérité pour les types d'entités ; tout nouveau type doit y être ajouté.
+
+---
+
+## Licence
+
+MIT © 2026 [Amine Lajmi / Plugbee](https://plugbee.com)
