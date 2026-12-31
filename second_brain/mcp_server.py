@@ -35,7 +35,7 @@ AGENT_DESCRIPTION = os.getenv(
     "Personal knowledge graph — entities, decisions, projects and constraints.",
 )
 
-SB = "https://second-brain.plugbee.io/ontology#"
+SB = "https://second-brain.plugbee.com/ontology#"
 
 VALID_STATUSES = {
     # Decision

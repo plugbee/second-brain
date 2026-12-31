@@ -1,4 +1,4 @@
-@prefix sb:   <https://second-brain.plugbee.io/ontology#> .
+@prefix sb:   <https://second-brain.plugbee.com/ontology#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
@@ -6,7 +6,7 @@
 
 # ── Ontology declaration ───────────────────────────────────────────────────
 
-<https://second-brain.plugbee.io/ontology> a owl:Ontology ;
+<https://second-brain.plugbee.com/ontology> a owl:Ontology ;
     dc:title       "Second Brain Ontology" ;
     dc:description "Personal knowledge graph — entities, decisions, projects and constraints." .
 
