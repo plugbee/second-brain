@@ -1,7 +1,7 @@
 """
 Ingestor — extracts entities from text, deduplicates, writes RDF triples.
 
-Replaces Graphiti. Pipeline:
+Pipeline:
   text  →  LLM (instructor)  →  Pydantic entities
        →  dedup (fastembed cosine)
        →  GraphStore (pyoxigraph)

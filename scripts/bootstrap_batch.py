@@ -33,10 +33,6 @@ ZIP_GLOB = "Conversations__*-chatgpt-*.zip"
 
 BATCH_STATE_FILE = DATA_DIR / "batch_state.json"
 
-NEO4J_URI      = os.getenv("NEO4J_URI",      "bolt://localhost:7687")
-NEO4J_USER     = os.getenv("NEO4J_USER",     "neo4j")
-NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "password")
-
 MODEL            = "claude-haiku-4-5-20251001"
 MAX_TOKENS_OUT   = 2000
 
@@ -51,7 +47,6 @@ PERSONAL_KEYWORDS = [
 ]
 
 # ── Prompt d'extraction batch ─────────────────────────────────────────────────
-# Auto-contenu : pas de Graphiti, le modèle doit produire du JSON pur.
 
 BATCH_EXTRACTION_SYSTEM = """\
 Tu es un extracteur d'entités structurées pour un Second Brain personnel (utilisateur : fondateur de startups, Paris, FR/EN).
@@ -233,23 +228,15 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0, metavar="N",
                         help="Limiter aux N premières conversations")
     parser.add_argument("--clean", action="store_true",
-                        help="Vider Neo4j et supprimer les fichiers d'état avant la soumission")
+                        help="Supprimer les fichiers d'état avant la soumission")
     args = parser.parse_args()
 
     if args.clean:
-        print("⚠  --clean : suppression de tous les nœuds Neo4j et des fichiers d'état…")
+        print("⚠  --clean : suppression des fichiers d'état…")
         confirm = input("  Confirmer ? [o/N] : ").strip().lower()
         if confirm != "o":
             print("  Annulé.")
             return
-        from neo4j import GraphDatabase
-        driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
-        try:
-            with driver.session() as session:
-                session.run("MATCH (n) DETACH DELETE n")
-            print("  ✓ Graphe vidé")
-        finally:
-            driver.close()
         for f in (BATCH_STATE_FILE, DATA_DIR / "batch_ingest_progress.json"):
             if f.exists():
                 f.unlink()
@@ -313,7 +300,7 @@ def main() -> None:
     print(f"  Conversations     : {len(to_ingest)}")
     print(f"  État sauvegardé   : {BATCH_STATE_FILE}")
     print(f"  Résultats dispo   : dans 1–24h (généralement 1–3h)")
-    print(f"\n  Demain : python scripts/batch_ingest.py")
+    print(f"\n  Demain : python scripts/bootstrap_batch.py --status (ou vérifier via l'API)")
     print(f"{'═'*52}\n")
 
 

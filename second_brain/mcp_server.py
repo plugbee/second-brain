@@ -9,7 +9,7 @@ Transport modes:
     python -m second_brain.mcp_server --http [--port 8000]
     MCP endpoint: http://127.0.0.1:<port>/mcp
 
-Replaces Neo4j+Graphiti with pyoxigraph (local RDF) + instructor.
+pyoxigraph (local RDF) + instructor.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ mcp = FastMCP(
 
 # ── Tool 0 : second_brain_v2_probe ─────────────────────────────────────────
 
-@mcp.tool(description="Probe Second Brain V2 (pyoxigraph). Returns OK + node count.")
+@mcp.tool(description="Probe Second Brain V2 (pyoxigraph). Returns OK + node count.", structured_output=False)
 def second_brain_v2_probe(message: str = "ping") -> str:
     try:
         n = _get_store().node_count()
@@ -117,10 +117,10 @@ def second_brain_v2_probe(message: str = "ping") -> str:
 
 @mcp.tool(description=(
     "Full-text search across the knowledge graph. "
-    "Pass a short keyword (e.g. 'Acme', 'Neo4j', 'authentication'). "
+    "Pass a short keyword (e.g. 'Acme', 'Plugbee', 'authentication'). "
     "Do not pass a full sentence. "
     "Optional date_after parameter: filter entities created after a given date (YYYY-MM-DD)."
-))
+), structured_output=False)
 def get_context(topic: str, date_after: str | None = None) -> str:
     words = _tokenize(topic)
     store = _get_store()
@@ -193,7 +193,7 @@ def get_context(topic: str, date_after: str | None = None) -> str:
 @mcp.tool(description=(
     "Current status of a project or venture by name (partial match). "
     "Uses ontological hierarchy: Venture and Project are both BusinessEntity."
-))
+), structured_output=False)
 def get_project_status(name: str) -> str:
     store = _get_store()
     name_lc = _sanitize_word(name.lower())
@@ -251,7 +251,7 @@ def get_project_status(name: str) -> str:
 
 # ── Tool 3 : get_open_decisions ────────────────────────────────────────────
 
-@mcp.tool(description="List decisions with status 'open', filterable by domain.")
+@mcp.tool(description="List decisions with status 'open', filterable by domain.", structured_output=False)
 def get_open_decisions(domain: str | None = None) -> str:
     store = _get_store()
 
@@ -300,7 +300,7 @@ def get_open_decisions(domain: str | None = None) -> str:
 
 # ── Tool 4 : get_stale_decisions ───────────────────────────────────────────
 
-@mcp.tool(description="Open decisions with no activity for N days — candidates for validation or expiration.")
+@mcp.tool(description="Open decisions with no activity for N days — candidates for validation or expiration.", structured_output=False)
 def get_stale_decisions(threshold_days: int = 180) -> str:
     store     = _get_store()
     threshold = (datetime.now(timezone.utc) - timedelta(days=threshold_days)).isoformat()
@@ -343,7 +343,7 @@ def get_stale_decisions(threshold_days: int = 180) -> str:
 
 # ── Tool 5 : update_node_status ────────────────────────────────────────────
 
-@mcp.tool(description="Update the status of a node identified by its uuid.")
+@mcp.tool(description="Update the status of a node identified by its uuid.", structured_output=False)
 def update_node_status(node_id: str, new_status: str) -> str:
     if new_status not in VALID_STATUSES:
         allowed = ", ".join(sorted(VALID_STATUSES))
@@ -384,7 +384,7 @@ def update_node_status(node_id: str, new_status: str) -> str:
     "Ingest a conversation summary into the knowledge graph. "
     "Only call after explicit user confirmation. "
     "Extracts entities and relationships via LLM + instructor (10-30s)."
-))
+), structured_output=False)
 def add_episode(content: str, title: str | None = None) -> str:
     ep_title = title or f"Session {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')}"
     result   = _get_ingestor().ingest(content, title=ep_title)

@@ -186,7 +186,7 @@ Domains: `Strategy`, `Product`, `Sales`, `Marketing`, `Brand`, `Finance`, `Legal
 
 ## Open items
 
-- **Bulk bootstrap** — re-ingestion of conversation history (OpenAI GDPR export) via the V2 Ingestor. V1 scripts (Graphiti) deprecated.
+- **Bulk bootstrap** — re-ingestion of conversation history (OpenAI GDPR export) via `scripts/bootstrap_batch.py` + V2 Ingestor.
 - **Automatic ingestion** — post-session trigger without manual confirmation.
 - **sqlite-vec** — replace the JSON deduplication cache with SQL vector search for graphs > 50k nodes.
 - **Dashboard** — local graph state visualisation.

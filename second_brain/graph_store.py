@@ -1,5 +1,5 @@
 """
-GraphStore — pyoxigraph RDF store, replaces Neo4j.
+GraphStore — pyoxigraph RDF store.
 
 No server, no Docker. The graph lives in ~/.second-brain/graph/ as a
 RocksDB-backed directory managed by pyoxigraph.
